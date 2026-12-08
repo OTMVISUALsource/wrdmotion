@@ -409,6 +409,7 @@ label.pillbtn{cursor:pointer;display:inline-flex;align-items:center}
 </head>
 <body>
 <!-- ===== WRD license gate V.2 (creator edition) ===== -->
+<script>/* keys can only be checked over https: send plain http visitors to the secure address */(function(){try{var l=location;if(l.protocol==='http:'&&!/^(localhost|127\.|192\.168\.|10\.|\[?::1)/.test(l.hostname))l.replace('https://'+l.host+l.pathname+l.search+l.hash)}catch(e){}})()</script>
 <style>
 html.wrd-locked body>*:not(#wrdGate){visibility:hidden!important}
 html.wrd-locked,html.wrd-locked body{overflow:hidden!important}
@@ -444,10 +445,13 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
 .wg-plan b{display:block;font-size:22px;font-weight:900;letter-spacing:-.02em}
 .wg-plan span{font-size:11.5px;color:#98a0b3}
 .wg-plan.hot{border-color:rgba(122,92,255,.6);background:rgba(122,92,255,.1)}
+.wg-plan.wg-life{grid-column:1/-1}.wg-plan.wg-life b{letter-spacing:.06em}
 .wg-steps{margin:0 0 14px;padding:0 0 0 18px;font-size:13px;line-height:1.55;color:#c7cee0}
 .wg-steps b{color:#fff}
 .wg-shake{animation:wgShake .4s}
 @keyframes wgShake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+#wrdGate .wg-stay{display:flex;align-items:center;gap:9px;margin:4px 0 2px;font-size:13px;color:#b7c0d6;cursor:pointer;user-select:none}#wrdGate .wg-stay input{width:18px;height:18px;accent-color:#5b7cff;margin:0}
+#wrdGate .wg-key.wg-long{letter-spacing:0;font-size:14px;text-align:left;font-family:ui-monospace,Menlo,monospace}#wrdGate .wg-buybtn{display:block;margin-top:10px;padding:9px 10px;border-radius:10px;background:linear-gradient(90deg,#3a5bff,#8a4dff);color:#fff;font-weight:800;font-size:13px;text-decoration:none}#wrdGate .wg-plan.hot .wg-buybtn{background:linear-gradient(90deg,#f2b33d,#ff8a1f);color:#140c00}#wrdGate .wg-formplans{margin:14px 0 6px}#wrdGate .wg-trial{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;margin-top:8px;box-sizing:border-box}#wrdGate .wg-key:placeholder-shown{letter-spacing:.08em;font-size:15px}
 #wrdLicChip{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-30px);opacity:0;z-index:150;padding:8px 14px;border-radius:999px;background:rgba(12,15,23,.92);border:1px solid rgba(255,255,255,.14);font:700 12px/1 Inter,system-ui,sans-serif;color:#eef1f8;box-shadow:0 10px 30px -10px rgba(0,0,0,.8);transition:all .45s cubic-bezier(.22,1,.36,1);pointer-events:none;white-space:nowrap}
 #wrdLicChip.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -461,13 +465,16 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
     <!-- 1 · sign in -->
     <form class="wg-box" id="wgForm" autocomplete="off">
       <h1 class="wg-h" id="wgTitle">Unlock WRD</h1>
-      <p class="wg-p">Enter the username and access key you received.</p>
-      <label class="wg-l" for="wgUser">Username</label>
-      <input class="wg-in" id="wgUser" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="your username" maxlength="40" required>
-      <label class="wg-l" for="wgKey">Access key</label>
-      <input class="wg-in wg-key" id="wgKey" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="••••••" maxlength="7" required>
+      <p class="wg-p">Enter the license key from your purchase email, or the username and key you received.</p>
+      <label class="wg-l" for="wgUser" id="wgUserL">Username</label>
+      <input class="wg-in" id="wgUser" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="your username" maxlength="40">
+      <label class="wg-l" for="wgKey">License or access key</label>
+      <input class="wg-in wg-key" id="wgKey" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="paste your key" maxlength="64" required>
+      <label class="wg-stay"><input type="checkbox" id="wgStay" checked> <span>Stay signed in on this device</span></label>
       <button class="wg-btn" id="wgBtn" type="submit">Unlock</button>
       <p class="wg-msg" id="wgMsg" role="status"></p>
+      <div class="wg-plans wg-formplans" id="wgFormPlans" hidden></div>
+      <a class="wg-btn wg-ghost wg-trial" id="wgTrialBtn" target="_blank" rel="noopener" hidden>Start your free trial</a>
     </form>
 
     <!-- 2 · ended / upgrade -->
@@ -509,7 +516,10 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
   /* the published key list ('keys.json' = same GitHub Pages folder as this page) */
   var LICENSE_URL='keys.json';
   var SALT='WRD-OTMV-license-v1',ITER=120000,STORE='wrd.license',GRACE=14*864e5,DEVK='wrd.device';
-  var PLAN={trial:'Free trial',monthly:'Monthly',life:'Lifetime',creator:'Creator Pass'};
+  var PLAN={trial:'Free trial',monthly:'Monthly',yearly:'Yearly',life:'Lifetime',creator:'Creator Pass'};
+  /* Gumroad license keys (4 groups of 8): the admin adds each buyer's key to keys.json, then the receipt key unlocks WRD with no username */
+  var GRU='gumroad';function isGRKey(v){return /^[0-9A-F]{8}-?[0-9A-F]{8}-?[0-9A-F]{8}-?[0-9A-F]{8}$/i.test(String(v||'').trim())}
+  function grBuy(){return LIST&&LIST.gumroad&&/^https:\/\//.test(LIST.gumroad.buy||'')?LIST.gumroad.buy:''}
   var root=document.documentElement,LIST=null;
   function $(id){return document.getElementById(id)}
   function normU(u){return String(u||'').normalize('NFKC').trim().replace(/^@+/,'').replace(/\s+/g,' ').toLowerCase()}
@@ -525,9 +535,11 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
   async function entryFor(list,u,k,id){var e=list.keys.find(function(x){return x.id===id});if(!e)return null;if(!e.e)return e;
     try{var raw=unb64(e.e),key=await metaKey(u,k);var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12));return Object.assign({id:id},JSON.parse(new TextDecoder().decode(pt)))}catch(x){return null}}
   async function fetchList(){var r=await fetch(LICENSE_URL+(LICENSE_URL.indexOf('?')<0?'?':'&')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);var j=await r.json();if(!j||!Array.isArray(j.keys))throw new Error('bad list');LIST=j;return j}
-  function readGrant(){try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){return null}}
-  function saveGrant(g){try{localStorage.setItem(STORE,JSON.stringify(g))}catch(e){}}
-  function clearGrant(){try{localStorage.removeItem(STORE)}catch(e){}}
+  /* stay signed in → the grant lives in localStorage; otherwise only for this browser session (closing the tab signs out) */
+  function stayOn(){try{return localStorage.getItem('wrd.stay')!=='0'}catch(e){return true}}
+  function readGrant(){try{return JSON.parse(localStorage.getItem(STORE)||sessionStorage.getItem(STORE)||'null')}catch(e){return null}}
+  function saveGrant(g){var v=JSON.stringify(g);try{if(stayOn()){localStorage.setItem(STORE,v);sessionStorage.removeItem(STORE)}else{sessionStorage.setItem(STORE,v);localStorage.removeItem(STORE)}}catch(e){}}
+  function clearGrant(){try{localStorage.removeItem(STORE)}catch(e){}try{sessionStorage.removeItem(STORE)}catch(e){}}
   function devId(){var d=null;try{d=localStorage.getItem(DEVK)}catch(e){}if(!d){var a=new Uint8Array(9);crypto.getRandomValues(a);d='d'+b64u(a);try{localStorage.setItem(DEVK,d)}catch(e){}}return d}
   function devInfo(){var u=navigator.userAgent||'';var os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'Linux':'Device';
     var br=/Edg\//.test(u)?'Edge':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';return os+' · '+br+' · '+screen.width+'×'+screen.height}
@@ -542,10 +554,18 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
     if(c.email){var m=document.createElement('a');m.className='wg-btn wg-ghost';m.href='mailto:'+c.email+'?subject='+encodeURIComponent(subject||'WRD license');m.textContent='Email the admin';box.append(m)}
     if(c.url&&/^https?:/i.test(c.url)){var u=document.createElement('a');u.className='wg-btn wg-ghost';u.href=c.url;u.target='_blank';u.rel='noopener';u.textContent='See plans & prices';box.append(u)}
     var ig=$('wgIg');if(ig)ig.textContent='@'+c.ig}
-  function setPlans(){var p=(LIST&&LIST.prices)||{},box=$('wgPlans');box.textContent='';var items=[];
-    if(p.monthly)items.push(['$'+p.monthly,'per month · subscription',false]);if(p.lifetime)items.push(['$'+p.lifetime,'lifetime license',true]);
-    box.hidden=!items.length;items.forEach(function(it){var d=document.createElement('div');d.className='wg-plan'+(it[2]?' hot':'');var b=document.createElement('b');b.textContent=it[0];var s=document.createElement('span');s.textContent=it[1];d.append(b,s);box.append(d)})}
-  function showBuy(){var b=$('wgBuy');if(!b)return;var c=contactInfo();b.textContent='';b.append('No key yet? Start a free 10-day trial or get a license from ');var a=document.createElement('a');a.href='https://ig.me/m/'+encodeURIComponent(c.ig);a.target='_blank';a.rel='noopener';a.textContent='@'+c.ig;b.append(a,'.')}
+  function planCards(box){var p=(LIST&&LIST.prices)||{},L=lsBuyLinks(),G=grBuy();box.textContent='';var items=[];
+    if(p.monthly||L.monthly)items.push([p.monthly?'$'+p.monthly:'Monthly','per month · cancel anytime',false,L.monthly||G,'Get Monthly']);
+    if(p.yearly||L.yearly)items.push([p.yearly?'$'+p.yearly:'Yearly','per year'+(p.monthly&&p.yearly&&p.monthly*12>p.yearly?' · save $'+Math.round(p.monthly*12-p.yearly):''),true,L.yearly||G,'Get Yearly']);
+    if(p.lifetime||L.lifetime)items.push(['$$$','Contact WRDMOTION for a full license if serious',!p.yearly,igDM(),'Contact @'+contactInfo().ig,'life']);
+    box.hidden=!items.length;items.forEach(function(it){var d=document.createElement('div');d.className='wg-plan'+(it[2]?' hot':'');var b=document.createElement('b');b.textContent=it[0];var s=document.createElement('span');s.textContent=it[1];d.append(b,s);
+      if(it[5]==='life')d.classList.add('wg-life');
+      if(it[3]&&/^https:\/\//.test(it[3])){var a=document.createElement('a');a.className='wg-buybtn';a.href=it[3];a.target='_blank';a.rel='noopener';a.textContent=it[4];d.append(a)}box.append(d)})}
+  function igDM(){return 'https://ig.me/m/'+encodeURIComponent(contactInfo().ig)}
+  function setPlans(){planCards($('wgPlans'));var fp=$('wgFormPlans');if(fp){planCards(fp);if(!lsCfg()&&!grBuy())fp.hidden=true;var L=lsBuyLinks(),t=$('wgTrialBtn');if(t){t.hidden=!L.trial;if(L.trial)t.href=L.trial}}}
+  function showBuy(){var b=$('wgBuy');if(!b)return;var c=contactInfo();b.textContent='';
+    if(grBuy()&&!lsCfg()){b.append('Bought WRD on Gumroad? Paste the license key from your receipt. No key yet? ');var g0=document.createElement('a');g0.href=grBuy();g0.target='_blank';g0.rel='noopener';g0.textContent='Get WRD';b.append(g0,' · questions: ');var a1=document.createElement('a');a1.href='https://ig.me/m/'+encodeURIComponent(c.ig);a1.target='_blank';a1.rel='noopener';a1.textContent='@'+c.ig;b.append(a1,'.');return}
+    if(lsCfg()){b.append('Questions? Message ');var a0=document.createElement('a');a0.href='https://ig.me/m/'+encodeURIComponent(c.ig);a0.target='_blank';a0.rel='noopener';a0.textContent='@'+c.ig;b.append(a0,'.');return}b.append('No key yet? Start a free 10-day trial or get a license from ');var a=document.createElement('a');a.href='https://ig.me/m/'+encodeURIComponent(c.ig);a.target='_blank';a.rel='noopener';a.textContent='@'+c.ig;b.append(a,'.')}
   function lock(v){root.classList.add('wrd-locked');view(v||'wgForm');if(!LIST)fetchList().then(function(){showBuy();setPlans();setContacts()}).catch(function(){});else{showBuy();setPlans();setContacts()}}
   function unlock(){root.classList.remove('wrd-locked')}
   function ended(plan,why){
@@ -554,17 +574,23 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
       if(sent){rt.textContent='Submitted · waiting for approval';rt.className='wg-tag ok';$('wgUrl').value=sent.url||''}setContacts('Creator Pass renewal');lock('wgRenew');return}
     var tag=$('wgEndTag');tag.className='wg-tag'+(why==='blocked'||why==='off'?' bad':'');
     var H={trial:['Trial ended','Your free trial has ended','Thanks for trying WRD! Contact the admin for a full key: a monthly subscription or a lifetime license.'],
-      monthly:['Subscription ended','Your subscription has ended','Renew with the admin to keep creating with WRD.'],
+      monthly:['Subscription ended','Your subscription has ended','Renew to keep creating with WRD.'],
+      yearly:['Subscription ended','Your yearly plan has ended','Renew to keep creating with WRD.'],
       life:['License','Your license is off','Contact the admin if you think this is a mistake.'],
       creator:['Creator pass','Your Creator Pass has ended','Post a video tagging us to renew it for another month.'],
       off:['Access turned off','This key has been turned off','It may have been shared or refunded. Contact the admin for help.'],
       blocked:['In use elsewhere','This key is already in use on another device','Each license belongs to one person. Contact the admin if you got a new phone or computer.']};
     var t=H[why==='off'||why==='blocked'?why:plan]||H.trial;tag.textContent=t[0];$('wgEndH').textContent=t[1];$('wgEndP').textContent=t[2];
-    $('wgPlans').hidden=!(plan==='trial'||plan==='monthly')||why==='blocked';setContacts('WRD license — '+(PLAN[plan]||'key'));lock('wgEnd')}
+    $('wgPlans').hidden=!(plan==='trial'||plan==='monthly'||plan==='yearly')||why==='blocked';setContacts('WRD license — '+(PLAN[plan]||'key'));lock('wgEnd')}
   function setLic(g,e){var plan=(e&&e.t)||g.plan||'life',exp=(e&&e.x)||g.exp||null;
-    window.WRD_LIC={user:g.u,plan:plan,planName:PLAN[plan]||plan,exp:exp,daysLeft:daysLeft(exp),maxRes:plan==='trial'?720:0};
-    makeSync(g);
+    window.WRD_LIC={user:g.u===GRU?(g.n||'creator'):g.u,plan:plan,planName:PLAN[plan]||plan,exp:exp,daysLeft:daysLeft(exp),maxRes:plan==='trial'?720:0};
+    makeSync(g);makeCloud(g);
     try{window.dispatchEvent(new CustomEvent('wrd-license',{detail:window.WRD_LIC}))}catch(x){}}
+  /* cloud captions: a private pass made from the license (the key itself never leaves the device) */
+  var CSALT='WRD-OTMV-cloud-v1';
+  function makeCloud(g){window.WRD_CLOUD=null;if(!g||g.ls||!g.k||!window.crypto||!crypto.subtle)return;var u=g.u,k=g.k,p=null;
+    window.WRD_CLOUD={plan:(window.WRD_LIC&&window.WRD_LIC.plan)||'',token:function(){if(!p)p=(async function(){var enc=new TextEncoder();var base=await crypto.subtle.importKey('raw',enc.encode(normU(u)+':'+normK(k)),'PBKDF2',false,['deriveBits']);
+      var bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(CSALT),iterations:60000},base,256);return b64u(new Uint8Array(bits))})();return p}}}
   /* ---- cloud save: presets + work, stored on the hub under an id only this username + key can make,
      sealed with AES-GCM before it leaves the device (the hub and the admin only ever see ciphertext) ---- */
   var SSALT='WRD-OTMV-sync-v1';
@@ -585,17 +611,57 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
       pull:async function(){var s=await ready();var j=await post({a:'sget',sid:s.sid,id:lid});if(!j.blob)return null;
         var raw=unb64(j.blob);var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},s.key,raw.slice(12));
         return{data:JSON.parse(new TextDecoder().decode(pt)),time:j.time||null}}}}
-  function chip(){var L=window.WRD_LIC;if(!L)return;var c=$('wrdLicChip');if(!c)return;var d=L.daysLeft;
+  function chip(){var L=window.WRD_LIC;if(!L||window.wrdGreetOwnsChip)return;var c=$('wrdLicChip');if(!c)return;var d=L.daysLeft;
     c.textContent=L.planName+(d!=null?' · '+(d<=0?'last day':d+' day'+(d===1?'':'s')+' left'):'')+(L.maxRes?' · 720p export':'');
     if(L.plan==='life'&&d==null)return;setTimeout(function(){c.classList.add('on')},900);setTimeout(function(){c.classList.remove('on')},6500)}
   async function ping(g,e){if(!LIST||!LIST.hub||!/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:\/])/.test(LIST.hub))return{ok:true};
     try{var r=await fetch(LIST.hub,{method:'POST',body:JSON.stringify({a:'ping',id:g.id,dev:devId(),ua:devInfo(),plan:(e&&e.t)||'life',dl:(e&&e.dl)||((e&&e.t)==='trial'?1:2),u:g.u})});var j=await r.json();return j||{ok:true}}catch(x){return{ok:true,offline:true}}}
-  window.wrdSignOut=function(){clearGrant();window.WRD_LIC=null;msg('Signed out.');lock('wgForm')};
+  window.wrdSignOut=function(){var g0=readGrant();if(g0&&g0.ls&&g0.inst){lsCall('deactivate',{key:g0.k,instance:g0.inst}).catch(function(){})}clearGrant();window.WRD_LIC=null;window.WRD_SYNC=null;window.WRD_CLOUD=null;msg('Signed out.');var u=$('wgUser'),k=$('wgKey');if(u)u.value='';if(k)k.value='';lock('wgForm');
+    try{window.dispatchEvent(new CustomEvent('wrd-signout'))}catch(x){}};
+  window.wrdContact=async function(){try{if(!LIST)await fetchList()}catch(e){}return contactInfo()};
+  window.wrdStay=function(v){if(v===undefined)return stayOn();try{localStorage.setItem('wrd.stay',v?'1':'0')}catch(e){}var g=readGrant();if(g)saveGrant(g);var c=$('wgStay');if(c)c.checked=!!v;return !!v};
   document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-wg="login"]');if(b){clearGrant();msg('');view('wgForm')}});
 
+  /* ===== Lemon Squeezy licenses: keys bought on your checkout unlock WRD automatically (checked through your hub) ===== */
+  var LS_GRACE=3*864e5;
+  function isLSKey(v){v=String(v||'').trim();return v.length>=20&&/[-]/.test(v)}
+  function lsCfg(){return LIST&&LIST.ls&&LIST.ls.store?LIST.ls:null}
+  async function lsCall(op,body){if(!LIST)await fetchList();if(!hubOk())throw new Error('nohub');var r=await fetch(LIST.hub,{method:'POST',body:JSON.stringify(Object.assign({a:'ls',op:op},body))});var j=await r.json();if(!j||!j.ok)throw new Error((j&&j.error)||'hub');return j}
+  function lsPlan(j){var c=lsCfg();if(!c||!j.meta)return null;if(String(j.meta.store_id)!==String(c.store))return null;var pl=c.plans||{};return pl[String(j.meta.variant_id)]||pl[String(j.meta.product_id)]||null}
+  function lsExp(j){var x=j.license&&j.license.expires_at;if(!x)return null;var d=new Date(x);if(isNaN(d))return null;return d.toISOString().slice(0,10)}
+  function lsName(j){var m=j.meta||{};var n=(m.customer_name||'').trim();if(n)return n.split(/\s+/)[0].toLowerCase();return String(m.customer_email||'creator').split('@')[0].toLowerCase()}
+  async function lsLogin(key){var c=lsCfg();if(!c){msg('Purchased keys aren’t connected yet. Message @'+contactInfo().ig+' for help.','err');return}
+    msg('Checking your license…');var j;try{j=await lsCall('activate',{key:key,name:(devInfo()+' · '+devId()).slice(0,60)})}catch(e){msg(/nohub/.test(e.message)?'Purchased keys aren’t connected yet. Message @'+contactInfo().ig+'.':'Couldn’t check your license. Check your connection and try again.','err');return}
+    var plan=lsPlan(j);
+    if(!j.activated&&!(j.license&&j.instance)){var em=String(j.error||'');
+      if(/limit/i.test(em)){var lim=j.license&&j.license.activation_limit;msg('This license is already in use on '+(lim?(lim==1?'another device':lim+' devices'):'the maximum number of devices')+'. Sign out on another device, or message @'+contactInfo().ig+'.','err');return}
+      if(j.license&&j.license.status==='expired'){ended(plan||'monthly');return}if(j.license&&j.license.status==='disabled'){ended(plan||'monthly','off');return}
+      msg('That license key wasn’t found. Copy it exactly from your purchase email.','err');return}
+    if(!plan){msg('This license is for a different product. Use your WRD license key.','err');try{await lsCall('deactivate',{key:key,instance:j.instance.id})}catch(e){}return}
+    var gr={ls:1,k:key,u:lsName(j),email:(j.meta&&j.meta.customer_email)||'',inst:j.instance.id,plan:plan,exp:lsExp(j),since:'',checked:Date.now()};gr.id=await keyId('ls',key);
+    var e={t:plan,x:gr.exp,s:'active',dl:20};if(gr.exp&&expired(gr.exp)){saveGrant(gr);ended(plan);return}
+    saveGrant(gr);setLic(gr,e);ping(gr,e);msg('Welcome, '+gr.u+'!','ok');setTimeout(function(){unlock();chip()},450)}
+  /* re-check a saved purchase on every open (and keep working offline for up to 3 days) */
+  async function lsRecheck(g){try{var j=await lsCall('validate',{key:g.k,instance:g.inst});var st=j.license&&j.license.status;var plan=lsPlan(j)||g.plan;
+      if(!j.valid||st==='expired'||st==='disabled'){g.plan=plan;saveGrant(g);ended(plan,st==='disabled'?'off':(st==='expired'?undefined:'off'));return}
+      g.plan=plan;g.exp=lsExp(j);g.checked=Date.now();saveGrant(g);var e={t:plan,x:g.exp,s:'active',dl:20};setLic(g,e);ping(g,e);chip()}
+    catch(x){if(!g.checked||Date.now()-g.checked>LS_GRACE){msg('Connect to the internet so WRD can check your subscription.','err');lock('wgForm')}else chip()}}
+  async function grLogin(raw){var key=normK(raw);if(Date.now()<waitUntil){msg('Too many tries. Wait '+Math.ceil((waitUntil-Date.now())/1000)+'s and try again.','err');return}
+    if(!(window.crypto&&crypto.subtle)){msg('This browser can’t verify keys. Open WRD over https in Safari or Chrome.','err');return}
+    msg('Checking your license…');
+    try{var id=await keyId(GRU,key);var list=await fetchList();showBuy();var e=await entryFor(list,GRU,key,id);var c=contactInfo();
+      if(!e){fails++;if(fails>=5){waitUntil=Date.now()+30000;fails=0}msg('This license isn’t active yet. New purchases are switched on by hand, usually within a few hours. Questions? Message @'+c.ig+'.','err');return}
+      if(e.s!=='active'){ended(e.t||'monthly','off');return}
+      var gr={u:GRU,n:e.n||'',k:key,id:id,plan:e.t||'life',exp:e.x||null,since:e.d||'',checked:Date.now(),gr:1};
+      if(expired(e.x)){saveGrant(gr);ended(e.t||'monthly');return}
+      var p=await ping(gr,e);if(p&&p.block){ended(e.t||'life','blocked');return}
+      saveGrant(gr);setLic(gr,e);msg(gr.n?'Welcome, '+gr.n+'!':'Welcome to WRD!','ok');fails=0;setTimeout(function(){unlock();chip()},450)}
+    catch(err){msg('Couldn’t reach the license list. Check your connection and try again.','err')}}
+  function lsBuyLinks(){var c=lsCfg();return c&&c.buy?c.buy:{}}
   /* ---- start: trust a saved grant right away, then re-check online ---- */
   var g=readGrant();
-  if(g&&g.u&&g.k&&window.crypto&&crypto.subtle){
+  if(g&&g.ls&&g.k&&window.crypto&&crypto.subtle){if(g.exp&&expired(g.exp)){ended(g.plan||'monthly');lsRecheck(g).then(function(){if(window.WRD_LIC)unlock()})}else{unlock();setLic(g,null);lsRecheck(g)}}
+  else if(g&&g.u&&g.k&&window.crypto&&crypto.subtle){
     if(expired(g.exp)){ended(g.plan||'trial');
       /* renewed or upgraded since? re-check and let them straight back in */
       Promise.all([g.id?Promise.resolve(g.id):keyId(g.u,g.k),fetchList()]).then(async function(r){g.id=r[0];var e=await entryFor(r[1],g.u,g.k,r[0]);
@@ -612,9 +678,11 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
 
   /* ---- sign in ---- */
   var fails=0,waitUntil=0;
-  function bind(){var f=$('wgForm'),k=$('wgKey');if(!f)return;
-    k.addEventListener('input',function(){var v=normK(k.value).slice(0,6);if(k.value!==v)k.value=v});
-    f.addEventListener('submit',async function(ev){ev.preventDefault();var u=$('wgUser').value,key=normK(k.value),btn=$('wgBtn');
+  function bind(){var f=$('wgForm'),k=$('wgKey');if(!f)return;var st0=$('wgStay');if(st0)st0.checked=stayOn();
+    k.addEventListener('input',function(){var raw=k.value;var ls=isLSKey(raw)||isGRKey(raw);if(!ls&&raw.length<=6){var v=normK(raw);if(raw!==v&&!/[-]/.test(raw))k.value=v}k.classList.toggle('wg-long',ls||raw.length>8);var ul=$('wgUserL');if(ul)ul.textContent=ls?'Username (not needed for purchased keys)':'Username';var uu=$('wgUser');if(uu)uu.parentNode&&(uu.style.opacity=ls?.5:1)});
+    f.addEventListener('submit',async function(ev){ev.preventDefault();if(isGRKey(k.value)){var b1=$('wgBtn');b1.disabled=true;var st1=$('wgStay');if(st1)try{localStorage.setItem('wrd.stay',st1.checked?'1':'0')}catch(x){}try{await grLogin(k.value.trim())}finally{b1.disabled=false}return}
+      if(isLSKey(k.value)){var b0=$('wgBtn');b0.disabled=true;var st=$('wgStay');if(st)try{localStorage.setItem('wrd.stay',st.checked?'1':'0')}catch(x){}try{await lsLogin(k.value.trim())}finally{b0.disabled=false}return}
+      var u=$('wgUser').value,key=normK(k.value),btn=$('wgBtn');
       if(Date.now()<waitUntil){msg('Too many tries. Wait '+Math.ceil((waitUntil-Date.now())/1000)+'s and try again.','err');return}
       if(!normU(u)){msg('Enter your username.','err');return}
       if(key.length!==6){msg('Access keys are 6 characters.','err');return}
@@ -622,6 +690,7 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
       btn.disabled=true;msg('Checking your key…');
       try{var id=await keyId(u,key);var list=await fetchList();showBuy();var e=await entryFor(list,u,key,id);
         if(!e||e.s!=='active'){fails++;if(fails>=5){waitUntil=Date.now()+30000;fails=0}msg(e?'This key has been turned off. Contact the admin.':'That username and key don’t match an active license.','err');f.classList.remove('wg-shake');void f.offsetWidth;f.classList.add('wg-shake');return}
+        var st=$('wgStay');if(st)try{localStorage.setItem('wrd.stay',st.checked?'1':'0')}catch(x){}
         var gr={u:normU(u),k:key,id:id,plan:e.t||'life',exp:e.x||null,since:e.d||'',checked:Date.now()};
         if(expired(e.x)){saveGrant(gr);ended(e.t||'trial');return}
         var p=await ping(gr,e);if(p&&p.block){ended(e.t||'life','blocked');return}
@@ -643,6 +712,7 @@ textarea.wg-in{height:74px;padding:12px 14px;line-height:1.4;resize:vertical}
 })();
 </script>
 <!-- ===== end license gate ===== -->
+
 
 <title>WRD</title>
 <meta name="claude:viewport-fit-sides" content="cover">
