@@ -4683,6 +4683,18 @@ tlC.addEventListener('pointerdown',e=>{if(e.target.closest('.clip'))return;try{t
 new ResizeObserver(()=>updTimeline()).observe(tlS);
 function setZoom(z){const keep=T;zoom=clamp(z,1,60);$('#tlZoom').value=zoom;updTimeline();tlS.scrollLeft=Math.max(0,tx(keep)-tlS.clientWidth/2)}
 $('#tlZoom').addEventListener('input',e=>setZoom(+e.target.value));$('#zIn').addEventListener('click',()=>setZoom(zoom*1.6));$('#zOut').addEventListener('click',()=>setZoom(zoom/1.6));
+/* two-finger pinch (phones/tablets), trackpad pinch / ctrl+wheel and Safari gestures zoom the timeline around your fingers, like CapCut */
+(function(){let pin=null;
+  const focus=fx=>({t:(tlS.scrollLeft+fx-TLP)/pps(),fx});
+  function applyZoom(z,f){z=clamp(z,1,60);if(Math.abs(z-zoom)<.0005)return;zoom=z;$('#tlZoom').value=zoom;updTimeline();tlS.scrollLeft=Math.max(0,TLP+f.t*pps()-f.fx)}
+  const mid=t=>({x:(t[0].clientX+t[1].clientX)/2,d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)});
+  const box=()=>tlS.getBoundingClientRect();
+  tlS.addEventListener('touchstart',e=>{if(e.touches.length===2){const m=mid(e.touches);pin={d:Math.max(10,m.d),z:zoom,f:focus(m.x-box().left)};e.preventDefault()}},{passive:false});
+  tlS.addEventListener('touchmove',e=>{if(!pin||e.touches.length<2)return;e.preventDefault();const m=mid(e.touches);pin.f.fx=m.x-box().left;applyZoom(pin.z*m.d/pin.d,pin.f)},{passive:false});
+  const end=e=>{if(pin&&e.touches.length<2){pin=null}};tlS.addEventListener('touchend',end);tlS.addEventListener('touchcancel',end);
+  tlS.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();applyZoom(zoom*Math.exp(-e.deltaY*(e.deltaMode?.05:.01)),focus(e.clientX-box().left))},{passive:false});
+  let gz=null;tlS.addEventListener('gesturestart',e=>{e.preventDefault();gz={z:zoom,f:focus(e.clientX-box().left)}});tlS.addEventListener('gesturechange',e=>{if(!gz)return;e.preventDefault();applyZoom(gz.z*e.scale,gz.f)});tlS.addEventListener('gestureend',e=>{gz=null});
+})();
 function drawWave(Wc){const cv=$('#wave');if(!WAVE){cv.hidden=true;return}cv.hidden=false;const D=seqDur(),k=pps(),w=Math.min(8000,Math.max(10,Math.round((P.video?P.video.dur:D)*k))),hh=40;
   if(waveW===w&&cv.dataset.n===String(WAVE.length))return;waveW=w;cv.dataset.n=String(WAVE.length);cv.width=w;cv.height=hh;cv.style.left=TLP+'px';cv.style.width=((P.video?P.video.dur:D)*k)+'px';
   const x=cv.getContext('2d');x.clearRect(0,0,w,hh);const g=x.createLinearGradient(0,0,0,hh);g.addColorStop(0,'rgba(120,170,255,.95)');g.addColorStop(1,'rgba(61,123,255,.55)');x.fillStyle=g;
@@ -5215,9 +5227,9 @@ async function sileroProbsMain(a16,onStatus){const tf=await loadTF();if(!tf.Auto
 async function sileroVAD(a16,onStatus){const probs=await sileroProbs(a16,onStatus);const CH=512,N=probs.length;
   /* hysteresis: start at 0.5, end after 0.3 s below 0.35; drop blips under 0.2 s; pad 0.15 s */
   const fr=CH/16000,segs=[];let on=false,st0=0,low=0;
-  for(let i=0;i<N;i++){const p=probs[i];if(!on){if(p>=.5){on=true;st0=i;low=0}}else{if(p<.35){low++;if(low*fr>=.3){const e=i-low+1;if((e-st0)*fr>=.2)segs.push([st0*fr,e*fr]);on=false}}else low=0}}
+  for(let i=0;i<N;i++){const p=probs[i];if(!on){if(p>=.38){on=true;st0=i;low=0}}else{if(p<.35){low++;if(low*fr>=.3){const e=i-low+1;if((e-st0)*fr>=.2)segs.push([st0*fr,e*fr]);on=false}}else low=0}}
   if(on&&(N-st0)*fr>=.2)segs.push([st0*fr,N*fr]);
-  const dur=a16.length/16000,padded=segs.map(([a,b])=>[Math.max(0,a-.15),Math.min(dur,b+.15)]);
+  const dur=a16.length/16000,padded=segs.map(([a,b])=>[Math.max(0,a-.32),Math.min(dur,b+.22)]);
   const speech=padded.reduce((t,s)=>t+s[1]-s[0],0)/Math.max(.1,dur);
   /* sanity: an untrained/misloaded model gives all-zero or all-one; then we keep the energy detector */
   if(!padded.length||speech>.995)throw new Error('VAD output not usable');
@@ -5246,6 +5258,24 @@ function loopScore(words){let bad=0;const lw=words.map(w=>coreOf(w.w).toLowerCas
 function chunksToWords(ch,key,B){const words=[];(ch||[]).forEach(c=>{const ts=c.timestamp||[];let s=ts[0]||0,e=ts[1];
     if(key==='seg'){const ws=splitTimed(c.text||'',s,e??(s+2));ws.forEach(w=>{if(B){w.s=unpackT(B,w.s,false);w.e=unpackT(B,w.e,true)}words.push(w)});return}
     const w=(c.text||'').trim();if(!w)return;if(e==null)e=s+.3;if(B){s=unpackT(B,s,false);e=unpackT(B,e,true)}if(e<s+.05)e=s+.05;words.push({w,s,e})});return words}
+/* Every word counts: speech the model skipped (a soft "Hi", a name right at the start, a quiet word) is listened to again on its own,
+   with a little room around it, and any words found there are added back in order. */
+async function recoverGaps(asr,opts,key,audio,words,segs,onStatus){
+  const sr=16000,dur=audio.length/sr,found=[];let tries=0;
+  const cover=words.map(w=>[w.s-.08,Math.max(w.e,w.s+.1)+.08]).sort((a,b)=>a[0]-b[0]);
+  const gaps=[];
+  segs.forEach(([a,b])=>{let t=a;for(const [cs,ce] of cover){if(ce<=t)continue;if(cs>=b)break;if(cs-t>=.3)gaps.push([t,cs]);t=Math.max(t,ce)}if(b-t>=.3)gaps.push([t,b])});
+  for(const [ga,gb] of gaps){if(tries>=10)break;tries++;
+    const a0=Math.max(0,ga-.7),b0=Math.min(dur,gb+.7),clip=audio.slice(Math.floor(a0*sr),Math.ceil(b0*sr));
+    try{onStatus&&onStatus('Double-checking words that were missed…',-1);
+      const o=await asr(clip,opts);const ws=chunksToWords(o&&o.chunks,key,null).filter(w=>w.w&&isFinite(w.s));
+      ws.forEach(w=>{w.s+=a0;w.e+=a0});
+      const txt=ws.map(w=>w.w).join(' ').trim();if(HALLU.test(txt))continue;
+      /* keep only words that sit inside the gap (the room around it is just context) */
+      ws.forEach(w=>{const m=(w.s+w.e)/2;if(m>=ga-.12&&m<=gb+.12&&!/^[\s.,!?…-]*$/.test(w.w))found.push(w)})}
+    catch(e){console.warn('gap recovery',e)}}
+  if(found.length){console.info('recovered',found.length,'missed words');words.push(...found);words.sort((x,y)=>x.s-y.s)}
+  return words}
 /* one pass with a list of models (first that works and sounds right wins) */
 async function transcribeWith(order,onStatus,audio,wins){const lang=P.cap.lang&&P.cap.lang!=='auto'?(LANGS.find(l=>l[0]===P.cap.lang)||[])[1]:null;let CURK='';
   const prog=d=>{if(d&&d.status==='progress'&&d.total)onStatus(`Downloading ${MODEL_NAME[CURK]||'speech model'} · ${Math.round(d.loaded/d.total*100)}% (first time only)`,d.loaded/d.total);else if(d&&d.status==='ready')onStatus('Model ready',1)};
@@ -5261,6 +5291,7 @@ async function transcribeWith(order,onStatus,audio,wins){const lang=P.cap.lang&&
           words.push(...ws);done+=B.speech}
         console.info('ASR',key,wins.length,'packed windows,',Math.round(tot),'s of speech in',Math.round(performance.now()-t0),'ms')}
       else{if(!asr.w)await yieldUI();const out=await asr(audio,opts);words=chunksToWords(out&&out.chunks,key,null)}
+      try{const sg0=SILERO&&SILERO.a===audio?SILERO.segs:vadSegs(audio).segs;if(key!=='cloud')words=await recoverGaps(asr,opts,key,audio,words,sg0,onStatus)}catch(e){console.warn('recoverGaps',e)}
       asrEnd();}
       words=words.filter(w=>w.w&&isFinite(w.s));{const dur=audio.length/16000;const sg=SILERO&&SILERO.a===audio?SILERO.segs:vadSegs(audio).segs;try{words=speechAlign(words,sg,dur)}catch(e){console.warn('speechAlign',e);words.sort((a,b)=>a.s-b.s)}}words=dropHallucinations(words,audio);
       if(!words.length){lastErr=new Error('No speech found');continue}
@@ -5288,7 +5319,13 @@ function audioSync(words,a16,win){if(!words||!words.length)return{words:words||[
 function vidK(a16){try{const ad=a16.length/16000,vd=P.video&&P.video.dur;if(vd&&ad>1){const k=vd/ad;if(Math.abs(k-1)>.003&&Math.abs(k-1)<.12)return k}}catch(e){}return 1}
 function finishWords(words,audio,onStatus){if(P.cap.smart){onStatus&&onStatus('Audio sync · matching words to the voice…',-1);const r=audioSync(words,audio);words=r.words;CAPINFO.lag=r.lag}
   const k=vidK(audio);if(k!==1)words.forEach(w=>{w.s*=k;w.e*=k});
-  return fixVocab(words)}
+  return extendWords(fixVocab(words))}
+/* words never vanish the instant they're said: each is held until the next one begins (or a natural minimum), the last one lingers a beat */
+function extendWords(words){const n=words.length;for(let i=0;i<n;i++){const w=words[i],nx=words[i+1];const nxs=nx?nx.s:Infinity;
+    const want=Math.max(w.e,w.s+(sylOf(w.w)>1?.34:.26));
+    if(nx&&nxs-w.e<.45)w.e=Math.max(w.e,nxs-.005);else w.e=Math.min(nx?nxs-.03:Infinity,Math.max(want,w.e+.12));
+    if(!nx)w.e=Math.max(w.e,w.s+.5)}
+  return words}
 /* ===== Cloud captions: Whisper Large-v3 Turbo on Cloudflare (wrdmotion.com/api/captions) =====
    Phones send only the packed speech (16 kHz mono, a few seconds at a time) and get timed words back, so even small phones get
    Turbo accuracy with no memory risk. Every license has a daily minute cap; offline, capped or busy → on-device captions. */
@@ -5709,7 +5746,7 @@ function groupWords(words,maxW){const out=[];let cur=[];const maxC=P.cap&&CAP_BY
 const capClips=()=>P.clips.filter(c=>c.kind==='caption').sort((a,b)=>a.start-b.start);
 function allCapWords(){return capClips().flatMap(c=>c.words||[])}
 function buildCaptions(words,groups){const keepSel=selClip().kind!=='caption'?P.sel:null;const old=capClips().map(c=>({a:c.start,b:c.start+c.s.dur,capo:c.capo,mv:c.mv,mvs:c.mvs,neg:c.neg}));P.clips=P.clips.filter(c=>c.kind!=='caption');const gs=groups||groupWords(words,P.cap.maxWords);
-  gs.forEach((g,i)=>{const nx=gs[i+1];let st=Math.max(0,g[0].s-.05),en=g[g.length-1].e+.5;if(nx)en=Math.min(en,Math.max(nx[0].s-.08,0)-.02);en=Math.max(en,st+.55);if(nx)en=Math.min(en,Math.max(st+.2,nx[0].s-.1));if(P.video)en=Math.min(en,P.video.dur);if(en<=st+.05)return;
+  gs.forEach((g,i)=>{const nx=gs[i+1];let st=Math.max(0,g[0].s-.06),en=g[g.length-1].e+.6;const lim=nx?Math.max(st+.2,nx[0].s-.075):1e9,minShow=Math.max(.65,.32+.24*g.length);en=Math.min(en,lim);en=Math.max(en,Math.min(st+minShow,lim));if(P.video)en=Math.min(en,P.video.dur);if(en<=st+.05)return;
     const c=newClip(null,Math.round(st*1000)/1000,{track:1,kind:'caption',words:g.map(w=>({w:w.w,s:w.s,e:w.e}))});const from=old.find(o=>g[0].s>=o.a-.01&&g[0].s<o.b);if(from&&from.capo)c.capo=structuredClone(from.capo);if(from&&from.mv)c.mv=Object.assign({},from.mv);if(from&&from.mvs)c.mvs=from.mvs;if(from&&from.neg)c.neg=structuredClone(from.neg);
     c.s=capState(c.words,c.start,Math.round((en-st)*1000)/1000,capCfg(c));capGen(c);P.clips.push(c)});
   linkProject();P.sel=keepSel&&P.clips.find(c=>c.id===keepSel)?keepSel:(capClips()[0]||P.clips[0]).id;S=selClip().s;sel=0;capTrack()}
