@@ -4947,11 +4947,15 @@ async function captureAudioByPlaying(onP,ac){if(!vidURL)throw new Error('no medi
   let cap_=Math.ceil((secs+3)*ac.sampleRate/rate)+16384,L=new Float32Array(cap_),Rr=nch===2?new Float32Array(cap_):null,pos=0;
   const room=n=>{if(pos+n<=L.length)return;const nl=Math.ceil((pos+n)*1.25),a=new Float32Array(nl);a.set(L.subarray(0,pos));L=a;if(Rr){const b=new Float32Array(nl);b.set(Rr.subarray(0,pos));Rr=b}};
   const src=ac.createMediaElementSource(v),proc=ac.createScriptProcessor(4096,2,2),mute=ac.createGain();mute.gain.value=0;
-  proc.onaudioprocess=e=>{const a=e.inputBuffer.getChannelData(0);room(a.length);L.set(a,pos);if(Rr)Rr.set(e.inputBuffer.getChannelData(Math.min(1,e.inputBuffer.numberOfChannels-1)),pos);pos+=a.length};
+  let capT0=-1;proc.onaudioprocess=e=>{if(capT0<0)capT0=Math.max(0,v.currentTime-e.inputBuffer.length/effSr);const a=e.inputBuffer.getChannelData(0);room(a.length);L.set(a,pos);if(Rr)Rr.set(e.inputBuffer.getChannelData(Math.min(1,e.inputBuffer.numberOfChannels-1)),pos);pos+=a.length};
   src.connect(proc);proc.connect(mute);mute.connect(ac.destination);try{await ac.resume()}catch(e){}
+  try{v.currentTime=0}catch(e){}if(v.readyState<3)await new Promise(r=>{const f=()=>r();v.addEventListener('canplay',f,{once:true});setTimeout(f,4000)});
   v.playbackRate=rate;await v.play();
-  await new Promise(r=>{const tick=()=>{if(v.ended||v.currentTime>=v.duration-.05){r();return}onP&&onP(v.currentTime/v.duration);setTimeout(tick,200)};tick()});
+  await new Promise(r=>{const tick=()=>{if(v.ended||v.currentTime>=v.duration-.01){r();return}onP&&onP(v.currentTime/v.duration);setTimeout(tick,200)};tick()});
+  await new Promise(r=>setTimeout(r,350));
   v.pause();src.disconnect();proc.disconnect();
+  /* the first sample sits at the media time the video had when capture began: pad the front so nothing is shifted or cut */
+  if(capT0>.02){const pad=Math.round(capT0*effSr),nl=new Float32Array(pad+pos);nl.set(L.subarray(0,pos),pad);L=nl;if(Rr){const nr=new Float32Array(pad+pos);nr.set(Rr.subarray(0,pos),pad);Rr=nr}pos+=pad}
   return makeAB(Rr?[L.subarray(0,pos),Rr.subarray(0,pos)]:[L.subarray(0,pos)],effSr)}
 function peaks(ab,n){const ch=ab.getChannelData(0),step=Math.max(1,Math.floor(ch.length/n)),out=new Float32Array(n);let mx=1e-6;
   for(let i=0;i<n;i++){let m=0;const s=i*step,e=Math.min(ch.length,s+step);for(let j=s;j<e;j+=8){const v=Math.abs(ch[j]);if(v>m)m=v}out[i]=m;if(m>mx)mx=m}for(let i=0;i<n;i++)out[i]=Math.pow(out[i]/mx,.7);return out}
@@ -5094,7 +5098,7 @@ function asrScore(words,a16){if(!words.length)return 0;const V=vadSegs(a16);cons
   for(let i=2;i<words.length;i++){const a=words[i].w.toLowerCase(),b=words[i-1].w.toLowerCase(),c=words[i-2].w.toLowerCase();if(a===b&&b===c)bad++}
   for(let n=3;n<=6;n++)for(let i=0;i+2*n<=words.length;i++){const x=words.slice(i,i+n).map(w=>w.w.toLowerCase()).join(' '),y=words.slice(i+n,i+2*n).map(w=>w.w.toLowerCase()).join(' ');if(x===y&&words.slice(i+2*n,i+3*n).map(w=>w.w.toLowerCase()).join(' ')===x){bad+=n;i+=n}}
   const wps=words.length/Math.max(.5,sp);let sc=1;if(sp>3&&wps<.9)sc-=.5;if(wps>6.5)sc-=.4;sc-=Math.min(.6,bad/Math.max(8,words.length)*3);return Math.max(0,sc)}
-function dropHallucinations(words,a16){const V=vadSegs(a16);const inSp=(s,e)=>V.segs.some(g=>e>g[0]-.25&&s<g[1]+.25);
+function dropHallucinations(words,a16){const V=vadSegs(a16);const inSp=(s,e)=>V.segs.some(g=>e>g[0]-.8&&s<g[1]+.8);
   const out=words.filter(w=>inSp(w.s,w.e));const txt=out.map(w=>w.w).join(' ').trim();if(HALLU.test(txt))return[];
   /* collapse 3+ identical words in a row (a Whisper loop) */
   return out.filter((w,i)=>!(i>=2&&w.w.toLowerCase()===out[i-1].w.toLowerCase()&&w.w.toLowerCase()===out[i-2].w.toLowerCase()))}
@@ -5227,9 +5231,9 @@ async function sileroProbsMain(a16,onStatus){const tf=await loadTF();if(!tf.Auto
 async function sileroVAD(a16,onStatus){const probs=await sileroProbs(a16,onStatus);const CH=512,N=probs.length;
   /* hysteresis: start at 0.5, end after 0.3 s below 0.35; drop blips under 0.2 s; pad 0.15 s */
   const fr=CH/16000,segs=[];let on=false,st0=0,low=0;
-  for(let i=0;i<N;i++){const p=probs[i];if(!on){if(p>=.38){on=true;st0=i;low=0}}else{if(p<.35){low++;if(low*fr>=.3){const e=i-low+1;if((e-st0)*fr>=.2)segs.push([st0*fr,e*fr]);on=false}}else low=0}}
-  if(on&&(N-st0)*fr>=.2)segs.push([st0*fr,N*fr]);
-  const dur=a16.length/16000,padded=segs.map(([a,b])=>[Math.max(0,a-.32),Math.min(dur,b+.22)]);
+  for(let i=0;i<N;i++){const p=probs[i];if(!on){if(p>=.22){on=true;st0=i;low=0}}else{if(p<.18){low++;if(low*fr>=.4){const e=i-low+1;if((e-st0)*fr>=.08)segs.push([st0*fr,e*fr]);on=false}}else low=0}}
+  if(on&&(N-st0)*fr>=.08)segs.push([st0*fr,N*fr]);
+  const dur=a16.length/16000,padded=segs.map(([a,b])=>[Math.max(0,a-.5),Math.min(dur,b+.35)]);
   const speech=padded.reduce((t,s)=>t+s[1]-s[0],0)/Math.max(.1,dur);
   /* sanity: an untrained/misloaded model gives all-zero or all-one; then we keep the energy detector */
   if(!padded.length||speech>.995)throw new Error('VAD output not usable');
@@ -5241,13 +5245,13 @@ function vadWindows(segs,dur){const W=[];for(const [a,b] of segs){const l=W[W.le
 /* Pack the detected speech into listening windows of up to ~27 s.
    Whisper always listens to 30 s at a time, so ten 3-second windows cost ten full passes; packed together they cost one or two.
    Silence is left out (nothing to invent words in) and each word's time is mapped back to the real video. */
-const PACK_MAX=27,PACK_GAP=.4;
+const PACK_MAX=26,PACK_GAP=.4,PACK_LEAD=.6,PACK_TAIL=.4;
 function quietAt(a16,t0,t1){const sr=16000,hop=320;let best=t1,bv=1e9;for(let t=t0;t<t1;t+=.02){const i=Math.floor(t*sr);let q=0;for(let j=0;j<hop;j+=2){const v=a16[i+j]||0;q+=v*v}if(q<bv){bv=q;best=t+.01}}return best}
 function packSpeech(segs,a16,maxL){maxL=maxL||PACK_MAX;const sr=16000,dur=a16.length/sr;const S=[];
   segs.slice().sort((x,y)=>x[0]-y[0]).forEach(([a,b])=>{a=Math.max(0,a);b=Math.min(dur,b);if(b-a<.05)return;const l=S[S.length-1];if(l&&a<=l[1]+.05)l[1]=Math.max(l[1],b);else S.push([a,b])});
   const pieces=[];S.forEach(([a,b])=>{while(b-a>maxL){const cut=quietAt(a16,a+maxL*.6,a+maxL-.3);pieces.push([a,cut]);a=cut}pieces.push([a,b])});
-  const bufs=[];let cur=null;pieces.forEach(([a,b])=>{const L=b-a;if(cur&&cur.len+PACK_GAP+L<=maxL){cur.map.push({s:a,e:b,d:cur.len+PACK_GAP});cur.len+=PACK_GAP+L}else{cur={len:L,map:[{s:a,e:b,d:0}]};bufs.push(cur)}});
-  const F=Math.round(.008*sr);bufs.forEach(B=>{const out=new Float32Array(Math.ceil(B.len*sr)+F);B.map.forEach(m=>{const s0=Math.floor(m.s*sr),e0=Math.min(a16.length,Math.ceil(m.e*sr)),o=Math.floor(m.d*sr),n=e0-s0;out.set(a16.subarray(s0,e0),o);
+  const bufs=[];let cur=null;pieces.forEach(([a,b])=>{const L=b-a;if(cur&&cur.len+PACK_GAP+L<=maxL+PACK_LEAD){cur.map.push({s:a,e:b,d:cur.len+PACK_GAP});cur.len+=PACK_GAP+L}else{cur={len:PACK_LEAD+L,map:[{s:a,e:b,d:PACK_LEAD}]};bufs.push(cur)}});
+  const F=Math.round(.008*sr);bufs.forEach(B=>{const out=new Float32Array(Math.ceil((B.len+PACK_TAIL)*sr)+F);B.map.forEach(m=>{const s0=Math.floor(m.s*sr),e0=Math.min(a16.length,Math.ceil(m.e*sr)),o=Math.floor(m.d*sr),n=e0-s0;out.set(a16.subarray(s0,e0),o);
       for(let k=0;k<F&&k<n/2;k++){const g=k/F;out[o+k]*=g;out[o+n-1-k]*=g}});B.audio=out;B.speech=B.map.reduce((t,m)=>t+m.e-m.s,0)});
   return bufs}
 /* a time inside a packed window → the time in the video (starts snap forward out of a gap, ends snap back) */
@@ -5261,15 +5265,15 @@ function chunksToWords(ch,key,B){const words=[];(ch||[]).forEach(c=>{const ts=c.
 /* Every word counts: speech the model skipped (a soft "Hi", a name right at the start, a quiet word) is listened to again on its own,
    with a little room around it, and any words found there are added back in order. */
 async function recoverGaps(asr,opts,key,audio,words,segs,onStatus){
-  const sr=16000,dur=audio.length/sr,found=[];let tries=0;
+  const sr=16000,dur=audio.length/sr,found=[];let tries=0;try{const en=vadSegs(audio).segs;segs=segs.concat(en).sort((x,y)=>x[0]-y[0])}catch(e){}
   const cover=words.map(w=>[w.s-.08,Math.max(w.e,w.s+.1)+.08]).sort((a,b)=>a[0]-b[0]);
   const gaps=[];
-  segs.forEach(([a,b])=>{let t=a;for(const [cs,ce] of cover){if(ce<=t)continue;if(cs>=b)break;if(cs-t>=.3)gaps.push([t,cs]);t=Math.max(t,ce)}if(b-t>=.3)gaps.push([t,b])});
-  for(const [ga,gb] of gaps){if(tries>=10)break;tries++;
-    const a0=Math.max(0,ga-.7),b0=Math.min(dur,gb+.7),clip=audio.slice(Math.floor(a0*sr),Math.ceil(b0*sr));
+  segs.forEach(([a,b])=>{let t=a;for(const [cs,ce] of cover){if(ce<=t)continue;if(cs>=b)break;if(cs-t>=.2)gaps.push([t,cs]);t=Math.max(t,ce)}if(b-t>=.2)gaps.push([t,b])});gaps.sort((x,y)=>x[0]-y[0]);
+  for(const [ga,gb] of gaps){if(tries>=16)break;tries++;
+    const LEAD=.6,a0=Math.max(0,ga-.7),b0=Math.min(dur,gb+.7),seg_=audio.subarray(Math.floor(a0*sr),Math.ceil(b0*sr)),clip=new Float32Array(Math.round((LEAD+.4)*sr)+seg_.length);clip.set(seg_,Math.round(LEAD*sr));
     try{onStatus&&onStatus('Double-checking words that were missed…',-1);
       const o=await asr(clip,opts);const ws=chunksToWords(o&&o.chunks,key,null).filter(w=>w.w&&isFinite(w.s));
-      ws.forEach(w=>{w.s+=a0;w.e+=a0});
+      ws.forEach(w=>{w.s+=a0-LEAD;w.e+=a0-LEAD});
       const txt=ws.map(w=>w.w).join(' ').trim();if(HALLU.test(txt))continue;
       /* keep only words that sit inside the gap (the room around it is just context) */
       ws.forEach(w=>{const m=(w.s+w.e)/2;if(m>=ga-.12&&m<=gb+.12&&!/^[\s.,!?…-]*$/.test(w.w))found.push(w)})}
