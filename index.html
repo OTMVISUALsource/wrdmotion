@@ -1824,6 +1824,11 @@ function arcPlace(p,u,G){const A=(G.S&&G.S.arc)||{},ln=u.ln,em=u.em,W_=Math.max(
       if(mode==='custom'){const P2=catmull(PTS,q*(PTS.length-1));return[ln.cx+(P2[0]-.5)*W_*str,ln.cy-P2[1]*em*k]}
       const R=W_/(2*Math.PI*tn*.725)*k,th=-Math.PI/2+(q-.5)*tn*2*Math.PI*dr,r=R*(.45+.55*q);return[ln.cx+r*Math.cos(th),ln.cy+R*.725+r*Math.sin(th)]});
     if(mode==='custom')BEND_LAST={cx:ln.cx,cy:ln.cy,W:W_,em,k,str};const fit=fit0||tb.L<W_,off=fit0||tb.L<W_?0:(tb.L-W_)/2,kk=fit?tb.L/W_:1,o=arcAt(tb,off+s*kk);px=o.x;py=o.y;rot=o.rot;const q=o.q;
+    if(mode==='custom'&&A.fx){const fx=A.fx,wv2=A.waves??(fx==='helix'?1.5:1.25);
+      if(fx==='ribbon'){const th=q*2*Math.PI*wv2+(A.spin||0)*G.t*2.4,c=Math.cos(th);sxm=.4+.6*Math.abs(c)**.8;sym=1+.18*Dp*c;am=1-.3*Dp*(1-(.5+.5*c))}
+      else if(fx==='helix'){const ph=q*2*Math.PI*wv2+(A.spin||0)*G.t*2.6,c=Math.cos(ph);gs=1+.3*Dp*c;sxm=.9+.1*c;am=.45+.55*(.5+.5*c)**(.5+.5*Dp)}
+      else if(fx==='orbit'){const d=(q-.5)*2.2+Math.sin((A.spin||0)*G.t*4)*.2,c=Math.cos(d);gs=1+.28*Dp*c;sxm=.3+.7*Math.abs(c);am=.18+.82*(.5+.5*c)**(.6+.4*Dp)}
+      else if(fx==='spiral'){const g2=A.grow??1;gs=.62+.5*g2*q;am=.55+.45*q**.6}}
     if(mode==='ribbon'){const th=q*2*Math.PI*wv+(A.spin||0)*G.t*2.4,c=Math.cos(th);sxm=.4+.6*Math.abs(c)**(.8);sym=1+.18*Dp*c;am=1-.3*Dp*(1-(.5+.5*c));rot*=.7}
     if(mode==='spiral'){gs=.62+.5*gr*q+.2*(1-gr)*0;am=.55+.45*q**.6+(1-Dp)*.0;rot+=((A.spin||0)*G.t*.4)}
     if(A.rot){const ca=Math.cos(A.rot),sa=Math.sin(A.rot),dx=px-ln.cx,dy=py-ln.cy;px=ln.cx+dx*ca-dy*sa;py=ln.cy+dx*sa+dy*ca;rot+=A.rot}}
@@ -3446,8 +3451,8 @@ function bendEditor(){const c=selClip();
   if(!c||c.draft||c.kind==='caption'||!c.s||c.s.mg||!(c.s.lines||[]).length){box.append(h('p',{class:'hint'},'Select a title on the timeline to bend its text along your own path.'));bendOverlayStop();return box}
   const Sx=c.s,on=Sx.anim==='arctext'&&Sx.arc&&Sx.arc.mode==='custom';
   const turn=h('button',{type:'button',class:'bndmain'+(on?' on':''),'aria-pressed':String(on),onclick:()=>{commit();
-    if(!on){Sx.arc=Sx.arc||{};Sx.arc.was={anim:Sx.anim,mode:Sx.arc.mode};if(!Sx.arc.pts)Sx.arc.pts=BEND0.map(p=>p.slice());Sx.arc.mode='custom';Sx.anim='arctext';Sx.arc.curve=Sx.arc.curve||1}
-    else{const w=Sx.arc.was||{};if(w.anim&&w.anim!=='arctext')Sx.anim=w.anim;else Sx.arc.mode=w.mode&&w.mode!=='custom'?w.mode:'top'}
+    if(!on){Sx.arc=Sx.arc||{};Sx.arc.was={anim:Sx.anim,mode:Sx.arc.mode};if(['ribbon','orbit','spiral','helix'].includes(Sx.arc.mode))Sx.arc.fx=Sx.arc.mode;if(!Sx.arc.pts)Sx.arc.pts=BEND0.map(p=>p.slice());Sx.arc.mode='custom';Sx.anim='arctext';Sx.arc.curve=Sx.arc.curve||1}
+    else{const w=Sx.arc.was||{};if(w.anim&&w.anim!=='arctext')Sx.anim=w.anim;else Sx.arc.mode=w.mode&&w.mode!=='custom'?w.mode:'top';delete Sx.arc.fx}
     S=Sx;changed();lookStyleRefresh()}},h('span',{class:'bsw'}),on?'Custom bend is on':'Use custom bend on this title');
   box.append(h('p',{class:'hint',style:'margin:0 0 8px'},'Drag the dots on the video to shape the path your text follows. Double-tap a dot to remove it.'),turn);
   if(!on){bendOverlayStop();return box}
@@ -3472,6 +3477,9 @@ function bendEditor(){const c=selClip();
   draw();BEND_REDRAW=draw;bendOverlay(A,draw,apply);
   box.append(h('div',{class:'curvewrap'},cv),h('div',{class:'bndbar'},bendBtn('add','Add',()=>bendDo(A,'add')),bendBtn('del','Remove',()=>bendDo(A,'del')),bendBtn('rst','Reset',()=>bendDo(A,'rst'))),h('p',{class:'hint',style:'margin:6px 0 10px'},'Tap a dot to select it, then Add point puts a new one next to it.'),
     slider('Bend',{min:.2,max:2.2,step:.05,get:()=>A.curve??1,set:v=>A.curve=v,fmt:v=>(+v).toFixed(2),reset:1}),
+    ...(A.fx?[slider('3D depth',{min:0,max:1.5,step:.05,get:()=>A.depth??1,set:v=>A.depth=v,fmt:v=>(+v).toFixed(2),reset:1}),
+      ...(A.fx==='ribbon'||A.fx==='helix'?[slider('Waves',{min:.5,max:3,step:.05,get:()=>A.waves??(A.fx==='helix'?1.5:1.25),set:v=>A.waves=v,fmt:v=>(+v).toFixed(2),reset:A.fx==='helix'?1.5:1.25})]:[]),
+      ...(A.fx!=='spiral'?[h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Spin')),seg([{v:0,label:'Off'},{v:.18,label:'Slow'},{v:.45,label:'Fast'}],()=>{const q=A.spin||0;return q<.05?0:q<.3?.18:.45},v=>A.spin=v,{label:'Spin'}))]:[])]:[]),
     slider('Stretch',{min:.4,max:1.6,step:.02,get:()=>A.str??1,set:v=>A.str=v,fmt:v=>(+v).toFixed(2),reset:1}),
     toggle('Spread text along the whole path',()=>A.fit!==false,v=>A.fit=v),
     slider('Rotate',{min:-90,max:90,step:1,get:()=>Math.round((A.rot||0)/DEG),set:v=>A.rot=v*DEG,fmt:v=>(+v).toFixed(2),reset:0}),
@@ -5942,6 +5950,13 @@ function capLook(id,text,name,so){try{const cs=CAP_BY[id];if(!cs)return null;con
  ['arc','Stop buying videos','Arc Wrap',{vary:'off'}],['curve','you can now animate text like this','Curve Path',{vary:'off'}],['compound','is what compounds consistency','Compound'],
  ['creator','So you wanna learn','Creator Stack'],['wavy','wavy text','Wavy Text'],['neonserif','You hate editing','Neon Serif'],['persp','built the text','3D Perspective']]
  .forEach(([id,txt,name,so])=>{const lk=capLook(id,txt,name,so);if(lk)LOOKS.push(lk)});
+/* HYBRID curved looks: show in the Looks tab first; each is a title with its own style options (shape, bend, depth, spin, colour) */
+(()=>{const mk=(name,text,arc,line,extra)=>{try{const b=capLook('arc',text,name,{vary:'off'});if(!b)return;delete b.cap;delete b.capcfg;b.name=name;b.tag='HYBRID';b.pin=1;const st=b.s;st.anim='arctext';st.arc=Object.assign({curve:1,rot:0,spin:0,depth:1},arc);Object.assign(st.lines[0],line);if(extra)Object.assign(st,extra);LOOKS.push(b)}catch(e){console.warn('hybrid look',name,e)}};
+  const cc=(t,col,every)=>{const o={};let ci=0;t.split(' ').forEach((w,i)=>{const n=[...w].length;if(i%every===(every-1))for(let j=0;j<n;j++)o[ci+j]=col;ci+=n+1});return o};
+  mk('Ribbon 3D','your words in motion',{mode:'ribbon',waves:1.25,spin:.18,dir:1},{font:'montserrat',weight:900,size:118,track:.01,mat:'glossy',c1:'#ffffff',cc:cc('your words in motion','#4fd1ff',2)},{shadow:{on:true,op:.5,blur:18,dx:0,dy:9}});
+  mk('Orbit 3D','around the world',{mode:'orbit',tilt:.34,spin:.18},{font:'poppins',weight:800,size:112,track:.04,mat:'glossy',c1:'#ffffff',cc:cc('around the world','#ffb84f',3)},{shadow:{on:true,op:.5,blur:16,dx:0,dy:8}});
+  mk('Spiral Rise','this keeps growing',{mode:'spiral',turns:.8,grow:1,dir:1},{font:'inter',weight:900,size:104,track:0,mat:'gradient',c1:'#ffffff',c2:'#ff7ac8',cc:{}},{shadow:{on:true,op:.4,blur:14,dx:0,dy:6}});
+  mk('Helix Wave','double helix style',{mode:'helix',waves:1.5,spin:.45},{font:'poppins',weight:800,size:112,track:.03,mat:'glossy',c1:'#ffffff',cc:cc('double helix style','#9d7bff',2)},{shadow:{on:true,op:.5,blur:16,dx:0,dy:8}})})();
 /* the stylized caption pack as Looks, each with its reference wording */
 CAPSTYLES.filter(cs=>cs.pack).forEach(cs=>{const lk=capLook(cs.id,cs.sample,cs.name);if(lk){lk.tag=cs.pin?'NEW':'PACK';if(cs.pin)lk.pin=1;LOOKS.push(lk)}});
 function heightUnits(){const [aw,ah]=aspectWH(P.aspect);return 1080*ah/Math.min(aw,ah)}
