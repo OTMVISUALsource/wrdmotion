@@ -1781,9 +1781,18 @@ function selRect(p,G){const b=G.block,pad=G.em*.16,mq=E.inOutCubic(clamp((p-.14)
 function hlEdge(p,ln,G){const n=G.nL,sp=n>1?Math.min(.18,.6/(n-1)):0;const lp=clamp((p-ln.li*sp)/(1-(n-1)*sp));const pad=ln.px*.1;return{x:ln.x0-pad+(ln.width+2*pad)*E.inOutCubic(lp),lp,pad}}
 function dragM(p){return E.inOutCubic(clamp((p-.12)/.62))}
 /* letters placed along a curve: rainbow (top), around a circle, smile (bottom) or a rising wave that grows */
+const ARC_TAB=new Map();
 function arcPlace(p,u,G){const A=(G.S&&G.S.arc)||{},ln=u.ln,em=u.em,W_=Math.max(em,ln.width||1),s=u.cx-ln.x0,mode=A.mode||'top',k=A.curve??1,spin=(A.spin||0)*G.t+(A.rot||0);
   const sc0=p<=0?0:.35+.65*Math.max(0,E.outBack(p,2.2)),m=p<=0?1:1-E.outCubic(p),a=p<=0?0:clamp(p*3);let px,py,rot,gs=1;
-  if(mode==='wave'){const q=s/W_,h=(A.h??1)*em*2.6*k*(A.dir||1),gr=A.grow??1;gs=1-.3*gr+.6*gr*q;const f=x=>(.5-x)*h*1.15-Math.sin(Math.PI*x)*h*.55;px=ln.x0+s*(1-.3*gr+.3*gr*q);py=ln.cy+f(q);const dq=.002,sl=(f(q+dq)-f(q-dq))/(2*dq*W_)/Math.max(.2,gs);rot=Math.atan(sl);
+  if(mode==='wave'){const h=(A.h??1)*em*2.6*k*(A.dir||1),gr=A.grow??1,f=x=>(.5-x)*h*1.15-Math.sin(Math.PI*x)*h*.55;
+    /* letters sit at equal distances ALONG the curve (not equal steps across it), so steep parts of the path no longer stretch gaps between letters, and letter spacing is kept as typed */
+    const key=[ln.x0,W_,ln.cy,h,gr].map(v=>(+v).toFixed(2)).join('|');let tb=ARC_TAB.get(key);
+    if(!tb){const N=120,X=new Float64Array(N+1),Y=new Float64Array(N+1),Ph=new Float64Array(N+1);
+      for(let i=0;i<=N;i++){const q=i/N;X[i]=ln.x0+W_*q*(1-.3*gr+.3*gr*q);Y[i]=ln.cy+f(q);if(i){const gm=1-.3*gr+.6*gr*((i-.5)/N);Ph[i]=Ph[i-1]+Math.hypot(X[i]-X[i-1],Y[i]-Y[i-1])/Math.max(.2,gm)}}
+      const L=Ph[N],fit=L>=W_;tb={X,Y,Ph,N,L,off:fit?(L-W_)/2:0,k:fit?1:L/W_};if(ARC_TAB.size>60)ARC_TAB.clear();ARC_TAB.set(key,tb)}
+    const t=clamp(tb.off+s*tb.k,0,tb.L);let lo=0,hi=tb.N;while(hi-lo>1){const m=(lo+hi)>>1;if(tb.Ph[m]<=t)lo=m;else hi=m}
+    const seg=Math.max(1e-6,tb.Ph[hi]-tb.Ph[lo]),fr=clamp((t-tb.Ph[lo])/seg);const q=(lo+fr)/tb.N;
+    px=tb.X[lo]+(tb.X[hi]-tb.X[lo])*fr;py=tb.Y[lo]+(tb.Y[hi]-tb.Y[lo])*fr;gs=1-.3*gr+.6*gr*q;rot=Math.atan2(tb.Y[hi]-tb.Y[lo],tb.X[hi]-tb.X[lo]);
     if(A.rot){const ca=Math.cos(A.rot),sa=Math.sin(A.rot),dx=px-ln.cx,dy=py-ln.cy;px=ln.cx+dx*ca-dy*sa;py=ln.cy+dx*sa+dy*ca;rot+=A.rot}}
   else{const R=Math.max(em*1.7,W_/(Math.PI*(mode==='around'?1.55:.9)*k));let ang;
     if(mode==='smile'){ang=Math.PI/2-(s-W_/2)/R+spin;const cx=ln.cx,cy=ln.cy-R*.82;px=cx+R*Math.cos(ang);py=cy+R*Math.sin(ang);rot=ang-Math.PI/2}
@@ -3338,52 +3347,24 @@ function keepTyped(ns,old){try{if(!old||!old.lines||!ns||!ns.lines||ns.mg||old.m
   /* more typed lines than the look has: extra lines take the last line's style */
   if(parts.length>N){const last=ns.lines[slots[N-1]];for(let k=N;k<parts.length;k++)keep.push(Object.assign(structuredClone(last),{text:parts[k]}))}
   ns.lines=keep;if(ns.counter&&ns.counter.on&&!keep.some(L=>/\d/.test(L.text||'')))ns.counter.on=false}catch(e){console.warn('keep typed text',e)}}
-/* ===== Look settings: one block at the bottom of the Looks tab that controls every title look (this title, or all titles at once) ===== */
-let lookScope='all',lookWho='one';
-function lookSettings(){const titles=ttlClips().filter(c=>c.s&&!c.s.mg&&c.s.lines&&c.s.lines.length);
-  if(!titles.length)return sec('Look settings',h('p',{class:'hint'},'Tap any look above to add it. Then every setting appears here: text, font, size, colours, outline, glow, shadow and timing, for this title or all your titles at once.'));
-  const sc=selClip();let base=titles.find(c=>c.id===sc.id)||titles.find(c=>T>=c.start&&T<c.start+c.s.dur)||titles[0];const Sx=base.s;
-  if(sel>=Sx.lines.length)sel=0;const multi=Sx.lines.length>1;if(!multi)lookScope='all';
-  const all=lookWho==='all'&&titles.length>1,line=!all&&multi&&lookScope==='line';
-  const L=Sx.lines[sel],targets=()=>all?titles.map(c=>c.s):[Sx];
-  const eachS=fn=>targets().forEach(fn),eachL=fn=>targets().forEach(s_=>{(line?[s_.lines[sel]]:s_.lines).forEach(l=>{if(l)fn(l,s_)})});
-  const box=sec('Look settings');
-  box.append(h('p',{class:'hint',style:'margin:0 0 8px'},(all?'Changing all '+titles.length+' titles together.':'Changing the title “'+(Sx.lines.map(l=>l.text).join(' ').slice(0,26)||'Title')+'”.')+' Tap a title on the timeline to switch which one you adjust.'));
-  if(titles.length>1)box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Apply to')),seg([{v:'one',label:'This title'},{v:'all',label:'All titles ('+titles.length+')'}],()=>all?'all':'one',v=>{lookWho=v;rebuild('looks',true)},{label:'Apply to',opts:{tl:false}})));
-  if(!all&&multi)box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Adjust')),seg([{v:'all',label:'Whole look'},{v:'line',label:'One line'}],()=>lookScope,v=>{lookScope=v;rebuild('looks',true)},{label:'Adjust scope',opts:{tl:false}})),
-    lookScope==='line'?h('div',{class:'linechips'},Sx.lines.map((ln,i)=>h('button',{type:'button','aria-pressed':String(i===sel),onclick:()=>{sel=i;rebuild('looks',true);dirty=true}},(ln.text||'Line '+(i+1)).slice(0,18)))):null);
-  if(!all){const ti=h('input',{class:'txtin','aria-label':'Line text',value:L.text,autocomplete:'off',spellcheck:'false'});ti.addEventListener('input',()=>{L.text=ti.value;changed()});
-    box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,multi?'Text · line '+(sel+1):'Text')),ti))}
-  const fsel=h('select',{class:'txtin exsel','aria-label':'Font'},...FONTS.map(f=>h('option',{value:f.id},f.name)));fsel.value=L.font;
-  fsel.addEventListener('change',()=>{commit();const f=FONT_BY[fsel.value];eachL(l=>{l.font=f.id;if(f.weights)l.weight=f.w;needFont(f,f.w,false)});changed();rebuild('looks',true)});
-  box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Font')),fsel));
-  const fd=FONT_BY[L.font]||FONTS[0];
-  if(fd.weights)box.append(slider('Weight',{min:100,max:900,step:100,get:()=>L.weight,set:v=>eachL(l=>l.weight=v),fmt:v=>Math.round(v),reset:700}));
-  box.append(
-    slider('Size',{min:20,max:600,step:1,get:()=>L.size,set:v=>{const k=v/Math.max(1,L.size);eachL(l=>l.size=Math.max(12,Math.round(l.size*k)))},fmt:v=>Math.round(v),reset:220}),
-    slider('Letter spacing',{min:-.12,max:.4,step:.005,get:()=>L.track,set:v=>eachL(l=>l.track=v),fmt:v=>(+v).toFixed(3),reset:0}),
-    multi||all?slider('Line spacing',{min:-300,max:300,step:1,get:()=>Sx.lineGap||0,set:v=>eachS(s_=>s_.lineGap=v),fmt:v=>Math.round(v),reset:0}):null,
-    h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Align')),seg([{v:'left',label:'Left'},{v:'center',label:'Center'},{v:'right',label:'Right'}],()=>L.align||'center',v=>eachL(l=>l.align=v),{label:'Align'})),
-    toggle('Italic',()=>L.italic,v=>eachL(l=>l.italic=v)),
-    slider('Move left / right',{min:-800,max:800,step:1,get:()=>L.dx||0,set:v=>{const d=v-(L.dx||0);eachL(l=>l.dx=(l.dx||0)+d)},fmt:v=>Math.round(v),reset:0}),
-    slider('Move up / down',{min:-800,max:800,step:1,get:()=>L.dy||0,set:v=>{const d=v-(L.dy||0);eachL(l=>l.dy=(l.dy||0)+d)},fmt:v=>Math.round(v),reset:0}),
-    colorCtl('Text colour',()=>L.c1,v=>eachL(l=>l.c1=v)));
-  if(L.mat&&L.mat!=='flat')box.append(colorCtl('Second colour',()=>L.c2,v=>eachL(l=>l.c2=v),{noChips:true}));
-  box.append(slider('Outline',{min:0,max:30,step:.5,get:()=>L.strokeW||0,set:v=>eachL(l=>l.strokeW=v),fmt:v=>(+v).toFixed(1),reset:0}),
-    (L.strokeW||0)>0?colorCtl('Outline colour',()=>L.strokeC||'#000000',v=>eachL(l=>l.strokeC=v),{noChips:true}):null);
-  const ens=()=>eachS(s_=>{s_.glow=s_.glow||{on:false,color:'#3d7bff',size:40,int:.5};s_.shadow=s_.shadow||{on:false,color:'#000000',op:.6,blur:12,dx:6,dy:10}});ens();
-  const G=()=>Sx.glow,SH=()=>Sx.shadow;
-  box.append(toggle('Glow',()=>G().on,v=>eachS(s_=>s_.glow.on=v),{after:()=>rebuild('looks',true)}));
-  if(G().on)box.append(colorCtl('Glow colour',()=>G().color,v=>eachS(s_=>s_.glow.color=v),{noChips:true}),slider('Glow size',{min:0,max:120,step:1,get:()=>G().size,set:v=>eachS(s_=>s_.glow.size=v),fmt:v=>Math.round(v),reset:40}),slider('Glow strength',{min:0,max:1.5,step:.01,get:()=>G().int,set:v=>eachS(s_=>s_.glow.int=v),fmt:v=>Math.round(v*100)+'%',reset:.5}));
-  box.append(toggle('Shadow',()=>SH().on,v=>eachS(s_=>s_.shadow.on=v),{after:()=>rebuild('looks',true)}));
-  if(SH().on)box.append(slider('Shadow strength',{min:0,max:1,step:.01,get:()=>SH().op,set:v=>eachS(s_=>s_.shadow.op=v),fmt:v=>Math.round(v*100)+'%',reset:.6}),slider('Shadow blur',{min:0,max:60,step:1,get:()=>SH().blur,set:v=>eachS(s_=>s_.shadow.blur=v),fmt:v=>Math.round(v),reset:12}),slider('Shadow distance',{min:0,max:60,step:1,get:()=>SH().dy,set:v=>eachS(s_=>{s_.shadow.dy=v;s_.shadow.dx=Math.round(v*.6)}),fmt:v=>Math.round(v),reset:10}));
-  if(Sx.shine)box.append(toggle('Shine sweep',()=>Sx.shine.on,v=>eachS(s_=>{if(s_.shine)s_.shine.on=v})));
-  box.append(slider('Clip length',{min:.3,max:30,step:.05,get:()=>Sx.dur,set:v=>eachS(s_=>{s_.dur=v;s_.inDur=Math.min(s_.inDur,v);if(s_.shine)s_.shine.start=Math.min(s_.shine.start,v)}),fmt:v=>(+v).toFixed(2)+'s',reset:3.5}),
-    slider('Intro length',{min:.15,max:3,step:.01,get:()=>Sx.inDur,set:v=>eachS(s_=>s_.inDur=Math.min(v,s_.dur)),fmt:v=>(+v).toFixed(2)+'s',reset:1}),
-    slider('Outro length',{min:.1,max:2.5,step:.01,get:()=>Sx.outDur,set:v=>eachS(s_=>s_.outDur=v),fmt:v=>(+v).toFixed(2)+'s',reset:.6}),
-    h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Outro')),seg([{v:'smart',label:'Best'},{v:'reverse',label:'Reverse'},{v:'fade',label:'Fade'},{v:'none',label:'Hold'}],()=>Sx.outMode,v=>eachS(s_=>s_.outMode=v),{label:'Outro'})),
-    h('p',{class:'hint'},'Works for every look. Deeper options (gradients, gloss, 3D, animation) are in their own tabs.'));
-  return box}
+/* ===== Looks tab · Style options: only the settings of the curved look in use (Curve Path or Arc Wrap), nothing that other tabs already have ===== */
+function lookStyleOptions(){const c=selClip(),C=P.cap,capSel=c&&c.kind==='caption';
+  const sid=capSel?((c.capo&&c.capo.style)||C.style):(!ttlClips().length&&capClips().length?C.style:null);
+  if(sid==='curve'||sid==='arc'){const sub=h('div',{class:'panel',style:'gap:10px;padding:0'});try{capStyleOptsSec(sub,'looks')}catch(e){console.warn('style options',e);return null}return sub.children.length?sub:null}
+  if(c&&!capSel&&!c.draft&&c.s&&!c.s.mg&&(c.s.anim==='arctext'||(c.s.lines||[]).some(L=>L.anim==='arctext'))){const Sx=c.s;Sx.arc=Sx.arc||{mode:'top',curve:1};const A=()=>Sx.arc,wave=A().mode==='wave';
+    const box=sec('Style options · '+(wave?'Curve Path':'Arc Wrap'));
+    if(wave)box.append(
+      slider('Curve',{min:0,max:2.2,step:.05,get:()=>A().h??1,set:v=>A().h=v,fmt:v=>(+v).toFixed(2),reset:1}),
+      h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Direction')),seg([{v:1,label:'Rise'},{v:-1,label:'Dip'}],()=>(A().dir||1)>0?1:-1,v=>A().dir=v,{label:'Direction'})),
+      slider('Rotate',{min:-45,max:45,step:1,get:()=>Math.round((A().rot||0)/DEG),set:v=>A().rot=v*DEG,fmt:v=>(+v).toFixed(2),reset:0}),
+      slider('Grow along the curve',{min:0,max:1.5,step:.05,get:()=>A().grow??1,set:v=>A().grow=v,fmt:v=>(+v).toFixed(2),reset:1}));
+    else box.append(
+      h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Shape')),seg([{v:'top',label:'Rainbow'},{v:'around',label:'Around'},{v:'smile',label:'Smile'}],()=>A().mode||'top',v=>{A().mode=v;rebuild('looks',true)},{label:'Shape'})),
+      slider('Bend',{min:.4,max:2.2,step:.05,get:()=>A().curve??1,set:v=>A().curve=v,fmt:v=>(+v).toFixed(2),reset:1}),
+      slider('Rotate',{min:-90,max:90,step:1,get:()=>Math.round((A().rot||0)/DEG),set:v=>A().rot=v*DEG,fmt:v=>(+v).toFixed(2),reset:0}),
+      h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Spin')),seg([{v:0,label:'Off'},{v:.18,label:'Slow'},{v:.45,label:'Fast'}],()=>{const q=A().spin||0;return q<.05?0:q<.3?.18:.45},v=>A().spin=v,{label:'Spin'})));
+    return box}
+  return null}
 function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().length?h('p',{class:'hint',style:'margin:0 0 8px'},P.cap.lookFrom?'Your captions use the look “'+P.cap.lookFrom+'”. Tap None to put them back to their caption style.':'Select a caption on the timeline, then tap a look to restyle every caption with it. None puts captions back to their caption style.'):null;
   const mkLook=(lk,g)=>{const cv=h('canvas',{width:300,height:333});const tile=h('button',{type:'button',class:'tile look',style:'--c:#f2b33d','aria-label':'Apply look '+lk.name},cv,h('span',{class:'name'},lk.name),lk.tag?h('span',{class:'newtag'},lk.tag):null);
     tile.addEventListener('click',()=>{commit();useRec('looks',lk.name);setTimeout(()=>refreshRecent('looks'),350);let c=selClip();if(c.kind==='caption'&&lk.capcfg){capApplyPreset(lk,'all');return}let ns=fromLook(lk,{aspect:P.aspect,bg:P.bg});if(c.kind!=='caption')keepTyped(ns,c.s);if(c.draft){const st=P.video?Math.min(T,Math.max(0,P.video.dur-.5)):0;if(P.video)ns.dur=Math.min(ns.dur,Math.max(.5,P.video.dur-st));c=newClip(ns,Math.round(st*100)/100);P.clips.push(c);P.sel=c.id;S=ns;linkProject();sel=0;refreshAll();seek(c.start);setPlaying(true);changed();toast(lk.name+' added at '+fmtT(c.start));return}if(c.kind==='caption'){ns=styleOnto(ns,S);P.cap.lookFrom=lk.name}else if(P.clips.length>1||P.video)ns.dur=S.dur;qHold=performance.now()+450;c.s=ns;S=ns;linkProject();sel=0;seek(c.start);setPlaying(true);dirty=true;const S1=S;lookPost(()=>{refreshAll();changed();const r=recommendKey(S1);toast(lk.name+' applied · best key: '+KEYS[r.mode].name)})});
@@ -3413,8 +3394,8 @@ function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().l
           h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();ttlSetLane(c,n);changed();refreshAll();rebuild('looks',true);toast('Title on its own front layer')}},'New front layer')))}
     else box.append(h('p',{class:'hint'},'Select a title on the timeline to move it between layers. Titles that overlap in time automatically get their own layer so you can adjust each one.'));
     return box})();
-  const lookBox=lookSettings();
-  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · newest first')),lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'),lookBox,layerBox)}
+  const styleBox=lookStyleOptions();
+  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · newest first')),lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'),styleBox,layerBox)}
 let animTgt=-1,animSide='in';
 const lineAnimOK=a=>!(a.overlay||a.custom||a.unit==='all'||a.global);
 function curAnimId(){if(animTgt===-2)return(S.img&&S.img.anim)||S.anim;const L=animTgt>=0?S.lines[animTgt]:null;return L&&L.anim?L.anim:S.anim}
@@ -6300,6 +6281,14 @@ function anaSetFont(f){commit();capFontSet(f);const ws=allCapWords();if(ws.lengt
 function anaSetAccent(hx){commit();ANA&&(ANA.accent=hx);P.cap.emph=hx;P.cap.karaokeColor=hx;if(allCapWords().length)capRebuildAll();refreshAll();changed();toast('Accent '+hx.toUpperCase()+' applied')}
 
 /* ---------- Video panel ---------- */
+/* caption style options (Curve Path, Arc Wrap, every style with options): shared by the Video tab and the Looks tab */
+function capStyleOptsSec(p,pn){const C=P.cap;const reb=()=>{capRebuildAll();dirty=true};
+  {const cs=CAP_BY[C.style];if(cs){const so=styleOpts(cs,C),setO=(k,v)=>{C.so=C.so||{};C.so[cs.id]=C.so[cs.id]||{};C.so[cs.id][k]=v;reb();changed()};
+    const ctls=(cs.opts||[]).filter(d=>!d.show||d.show(so)).map(d=>d.type==='chips'?h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,d.label)),h('div',{class:'pillrow'},...d.choices.map(([v,l])=>h('button',{type:'button',class:'pillbtn'+(String(so[d.k])===v?' on':''),'aria-pressed':String(String(so[d.k])===v),onclick:()=>{setO(d.k,v);rebuild(pn,true)}},l)))):d.type==='seg'?h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,d.label)),seg(d.choices.map(([v,l])=>({v,label:l})),()=>String(so[d.k]),v=>{setO(d.k,v);if(d.regroup&&cs.stack){C.maxWords=stackMaxWords(styleOpts(cs,C));const ws=allCapWords();if(ws.length){buildCaptions(ws);refreshAll()}}rebuild(pn,true)},{label:d.label})):
+      d.type==='range'?slider(d.label,{min:d.min,max:d.max,step:d.step,get:()=>+((C.so&&C.so[cs.id]&&C.so[cs.id][d.k])??d.def),set:v=>{if(d.regroup){C.so=C.so||{};C.so[cs.id]=C.so[cs.id]||{};C.so[cs.id][d.k]=v;C.maxWords=cs.stack?stackMaxWords(styleOpts(cs,C)):Math.round(v);clearTimeout(regroupT);regroupT=setTimeout(()=>{const ws=allCapWords();if(ws.length){commit();buildCaptions(ws);refreshAll();changed()}},250)}else setO(d.k,v)},fmt:d.regroup?(v=>Math.round(v)+' lines'):undefined,reset:d.def}):colorCtl(d.label,()=>(C.so&&C.so[cs.id]&&C.so[cs.id][d.k])||d.def,v=>setO(d.k,v)));
+    p.append(sec('Style options · '+cs.name,...ctls,
+      h('p',{class:'hint'},'Negative text (Difference / Subtract) is in the Text tab, where you can pick which lines it affects, or use it on all captions.')))}}
+}
 function buildVideo(){const p=h('div',{class:'panel'});const C=P.cap;
   const fi=h('input',{type:'file',accept:'video/*,audio/*,.mov,.mp4,.m4v,.m4a,.mp3,.wav',id:'vidFile',class:'vh'});fi.addEventListener('change',()=>{loadVideo(fi.files[0]);fi.value=''});
   if(!vidURL){const drop=h('label',{class:'drop',for:'vidFile'},h('div',{class:'drop-thumb',html:svg('video',1.6)}),h('div',null,h('b',null,P.video?'Add '+P.video.name+' again':'Upload your video'),h('small',null,'MP4 or MOV. It stays on your device and is only used for timing, captions and preview. It is never part of the export.')),fi);
@@ -6399,11 +6388,7 @@ function buildVideo(){const p=h('div',{class:'panel'});const C=P.cap;
   p.append(h('div',{class:'cat',style:'--c:#ff3d7f'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(capList.length)),h('span',{class:'cat-t'},'caption styles · '+(PK_CATS.find(x=>x[0]===capCatV)||['',''])[1].toLowerCase())),capChips,g));
   p.append(capPresetSection(C,one?'one':'all'));
   const reb=()=>{capRebuildAll();dirty=true};
-  {const cs=CAP_BY[C.style];if(cs){const so=styleOpts(cs,C),setO=(k,v)=>{C.so=C.so||{};C.so[cs.id]=C.so[cs.id]||{};C.so[cs.id][k]=v;reb();changed()};
-    const ctls=(cs.opts||[]).filter(d=>!d.show||d.show(so)).map(d=>d.type==='chips'?h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,d.label)),h('div',{class:'pillrow'},...d.choices.map(([v,l])=>h('button',{type:'button',class:'pillbtn'+(String(so[d.k])===v?' on':''),'aria-pressed':String(String(so[d.k])===v),onclick:()=>{setO(d.k,v);rebuild('video',true)}},l)))):d.type==='seg'?h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,d.label)),seg(d.choices.map(([v,l])=>({v,label:l})),()=>String(so[d.k]),v=>{setO(d.k,v);if(d.regroup&&cs.stack){C.maxWords=stackMaxWords(styleOpts(cs,C));const ws=allCapWords();if(ws.length){buildCaptions(ws);refreshAll()}}rebuild('video',true)},{label:d.label})):
-      d.type==='range'?slider(d.label,{min:d.min,max:d.max,step:d.step,get:()=>+((C.so&&C.so[cs.id]&&C.so[cs.id][d.k])??d.def),set:v=>{if(d.regroup){C.so=C.so||{};C.so[cs.id]=C.so[cs.id]||{};C.so[cs.id][d.k]=v;C.maxWords=cs.stack?stackMaxWords(styleOpts(cs,C)):Math.round(v);clearTimeout(regroupT);regroupT=setTimeout(()=>{const ws=allCapWords();if(ws.length){commit();buildCaptions(ws);refreshAll();changed()}},250)}else setO(d.k,v)},fmt:d.regroup?(v=>Math.round(v)+' lines'):undefined,reset:d.def}):colorCtl(d.label,()=>(C.so&&C.so[cs.id]&&C.so[cs.id][d.k])||d.def,v=>setO(d.k,v)));
-    p.append(sec('Style options · '+cs.name,...ctls,
-      h('p',{class:'hint'},'Negative text (Difference / Subtract) is in the Text tab, where you can pick which lines it affects, or use it on all captions.')))}}
+  capStyleOptsSec(p,'video');
   p.append(sec('Caption settings',
     slider('Words per caption',{min:1,max:8,step:1,get:()=>C.maxWords,set:v=>{C.maxWords=v},fmt:v=>Math.round(v),reset:3,opts:{tl:false}}),
     h('button',{type:'button',class:'pillbtn',onclick:()=>{const ws=allCapWords();if(!ws.length){toast('Generate captions first');return}commit();buildCaptions(ws);refreshAll();changed()}},'Re-split captions'),
