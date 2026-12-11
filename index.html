@@ -248,6 +248,12 @@ input,select,textarea{font:inherit;color:inherit}
 .tl-labels div.tk{flex:1;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:600;font-size:12px;color:#c9cfdc}
 .tl-labels div.tk i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-family:var(--f-display);font-weight:900;font-size:11px;color:#000}
 .tl-area{position:relative;display:flex;flex-direction:column;padding:0 14px;touch-action:none;cursor:pointer;min-width:0}
+.lrshade{position:absolute;top:0;bottom:0;background:rgba(255,209,102,.09);border-left:1px solid rgba(255,209,102,.55);border-right:1px solid rgba(255,209,102,.55);pointer-events:none;z-index:4}
+.lrshade.off{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.18)}
+.lrh{position:absolute;top:0;height:24px;width:18px;margin-left:-9px;z-index:7;cursor:ew-resize;touch-action:none;display:flex;align-items:flex-start;justify-content:center}
+.lrh i{display:block;width:10px;height:16px;margin-top:1px;background:#ffd166;color:#241800;font:800 9px/16px var(--f-ui);text-align:center;font-style:normal;border-radius:3px 3px 3px 3px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.lrh.off i{background:#8a93a8}.lrh.a i{border-radius:3px 0 0 3px;margin-left:8px}.lrh.b i{border-radius:0 3px 3px 0;margin-left:-8px}
+.tlbtn.lr{padding:0 9px}.tlbtn.lr.on{background:rgba(255,209,102,.18);color:#ffd166;box-shadow:inset 0 0 0 1px rgba(255,209,102,.55)}
 .ruler{height:24px;flex:none;position:relative;border-bottom:1px solid var(--line)}
 .ruler span{position:absolute;bottom:0;width:1px;background:#2a3040;height:6px}
 .ruler span.maj{height:11px;background:#3a4256}
@@ -1280,6 +1286,15 @@ input,select,textarea{font:inherit;color:inherit}
 .clip.cap.pickable{opacity:.5;cursor:crosshair}.clip.cap.picking{opacity:1;box-shadow:0 0 0 2px #ffd166,0 6px 18px -6px rgba(255,209,102,.8);z-index:3}
 #tlC.capick #trk1{touch-action:none;cursor:crosshair}#tlC.capick #trk1::before{content:'';position:absolute;inset:1px 0;border-radius:8px;background:repeating-linear-gradient(90deg,rgba(46,230,200,.06) 0 6px,transparent 6px 12px);pointer-events:none}
 .tl-labels div.tk-cap,#trk1{flex:var(--capL,1)}
+.tl-labels div.tk-ttl,#trk0{flex:var(--ttlL,1)}
+#trk0.multi{background:repeating-linear-gradient(180deg,transparent 0 calc(100% / var(--ttlL,1) - 1px),rgba(255,255,255,.07) calc(100% / var(--ttlL,1) - 1px) calc(100% / var(--ttlL,1)))}
+.tl-labels div.tk-ttl small{display:block;font-size:9.5px;color:var(--muted);font-weight:600}
+.looksec{border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;padding:0;margin:0 0 10px;background:rgba(255,255,255,.02)}
+.looksec>summary{cursor:pointer;list-style:none;padding:12px 14px;font:700 13px var(--f-ui);display:flex;align-items:center;gap:8px}
+.looksec>summary::-webkit-details-marker{display:none}
+.looksec>summary::after{content:'+';margin-left:auto;opacity:.6}
+.looksec[open]>summary::after{content:'–'}
+.looksec>.panel{padding:0 12px 12px}
 #trk1.multi{background:repeating-linear-gradient(180deg,transparent 0 calc(100% / var(--capL,1) - 1px),rgba(255,255,255,.07) calc(100% / var(--capL,1) - 1px) calc(100% / var(--capL,1)))}
 .newlane{position:absolute;left:0;right:0;border:1.5px dashed rgba(46,230,200,.6);border-radius:8px;background:rgba(46,230,200,.07);display:flex;align-items:center;justify-content:center;font:700 10.5px var(--f-ui);color:#9ff5e6;letter-spacing:.02em;pointer-events:none;z-index:1}
 .newlane.on{background:rgba(46,230,200,.2);color:#fff}
@@ -1527,11 +1542,11 @@ label.pillbtn{cursor:pointer;display:inline-flex;align-items:center}
   <aside class="insp card" id="inspCol"><nav class="tabs" id="inspTabs" role="tablist"></nav><div class="pbody" id="inspBody"></div></aside>
 
   <section class="tl card" id="tl">
-    <div class="tl-head"><button type="button" class="tlbtn" id="tlAdd">+ Text</button><button type="button" class="tlbtn" id="tlDup">Duplicate</button><button type="button" class="tlbtn" id="tlDel">Delete</button><button type="button" class="tlbtn tlclean" id="tlClean" title="Clean up the timeline" aria-label="Clean up timeline"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6.5"/><path d="M3 12h4"/><path d="M3 17.5h7.5"/><path d="M11.5 20.5 18.5 7"/><path d="M14.2 20.5h6.3" opacity=".55"/><path d="M19 1.8v3.4M17.3 3.5h3.4" stroke-width="1.6"/></svg><span class="cl">Clean up</span></button><button type="button" class="tlbtn tlcapall" id="tlCapAll" title="Select all captions to move them together" aria-label="Select all captions" aria-pressed="false" hidden><span class="ico"></span><span class="cl">All captions</span></button><button type="button" class="tlbtn tlcapall" id="tlCapPick" title="Drag select: pick just the captions that need moving" aria-label="Drag select captions" aria-pressed="false" hidden><span class="ico"></span><span class="cl">Select</span></button><span class="sp"></span><button type="button" class="tltime" id="tlTime" aria-label="Project editing time"></button><span id="tlInfo"></span>
+    <div class="tl-head"><button type="button" class="tlbtn" id="tlAdd">+ Text</button><button type="button" class="tlbtn" id="tlDup">Duplicate</button><button type="button" class="tlbtn" id="tlDel">Delete</button><button type="button" class="tlbtn tlclean" id="tlClean" title="Clean up the timeline" aria-label="Clean up timeline"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6.5"/><path d="M3 12h4"/><path d="M3 17.5h7.5"/><path d="M11.5 20.5 18.5 7"/><path d="M14.2 20.5h6.3" opacity=".55"/><path d="M19 1.8v3.4M17.3 3.5h3.4" stroke-width="1.6"/></svg><span class="cl">Clean up</span></button><button type="button" class="tlbtn tlcapall" id="tlCapAll" title="Select all captions to move them together" aria-label="Select all captions" aria-pressed="false" hidden><span class="ico"></span><span class="cl">All captions</span></button><button type="button" class="tlbtn tlcapall" id="tlCapPick" title="Drag select: pick just the captions that need moving" aria-label="Drag select captions" aria-pressed="false" hidden><span class="ico"></span><span class="cl">Select</span></button><button type="button" class="tlbtn lr" id="lrIn" title="Loop start at the playhead ( [ )" aria-label="Set loop start at playhead">[ Start</button><button type="button" class="tlbtn lr" id="lrOut" title="Loop end at the playhead ( ] )" aria-label="Set loop end at playhead">End ]</button><button type="button" class="tlbtn lr" id="lrOn" title="Loop only the section between Start and End" aria-pressed="false">Loop section</button><button type="button" class="tlbtn lr" id="lrClr" title="Remove the loop section" aria-label="Clear loop section" hidden>×</button><span class="sp"></span><button type="button" class="tltime" id="tlTime" aria-label="Project editing time"></button><span id="tlInfo"></span>
       <button type="button" class="iconbtn sm" id="zOut" aria-label="Zoom out">−</button><input type="range" id="tlZoom" class="rng zr" min="1" max="60" step="0.1" value="1" aria-label="Timeline zoom"><button type="button" class="iconbtn sm" id="zIn" aria-label="Zoom in">+</button></div>
     <div class="capallbar" id="capAllBar" hidden></div>
     <div class="tl-body">
-      <div class="tl-labels"><div class="rs"></div><div class="tk"><i style="background:#ff3d7f;color:#fff"><svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></i><span>Video</span></div><div class="tk"><i style="background:#3d7bff;color:#fff">T</i><span>Titles</span></div><div class="tk tk-cap"><i style="background:#7a3cff;color:#fff">CC</i><span>Captions</span></div><div class="tk"><i style="background:#ff8a1f"><svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/></svg></i><span>Shine</span></div><div class="tk tk-logo"><i style="background:#ff5fa2"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 15l3-3 2 2 3-4"/></svg></i><span>Logo</span></div><div class="tk tk-sfx"><i style="background:#2ee6c8"><svg viewBox="0 0 24 24" fill="none" stroke="#06110f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></i><span>SFX</span></div></div>
+      <div class="tl-labels"><div class="rs"></div><div class="tk"><i style="background:#ff3d7f;color:#fff"><svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></i><span>Video</span></div><div class="tk tk-ttl"><i style="background:#3d7bff;color:#fff">T</i><span>Titles</span></div><div class="tk tk-cap"><i style="background:#7a3cff;color:#fff">CC</i><span>Captions</span></div><div class="tk"><i style="background:#ff8a1f"><svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/></svg></i><span>Shine</span></div><div class="tk tk-logo"><i style="background:#ff5fa2"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 15l3-3 2 2 3-4"/></svg></i><span>Logo</span></div><div class="tk tk-sfx"><i style="background:#2ee6c8"><svg viewBox="0 0 24 24" fill="none" stroke="#06110f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></i><span>SFX</span></div></div>
       <div class="tl-scroll" id="tlScroll"><div class="tl-content" id="tlC">
         <div class="ruler" id="ruler"></div>
         <div class="trk" id="trkV"><canvas id="wave" hidden></canvas><span class="vname" id="vName"></span></div>
@@ -3080,6 +3095,14 @@ let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList
 
 // change pipeline
 let dirty=true,histT,saveT;let lastSnap=JSON.stringify(P);
+
+/* Refresh app: for people who added WRD to their home screen. Saves the project, clears cached copies and reloads the newest version. */
+window.wrdRefreshApp=async function(){try{try{commit()}catch(e){}try{saveNow()}catch(e){}
+    try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister().catch(()=>{})))}}catch(e){}
+    try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k).catch(()=>{})))}}catch(e){}
+    const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())}catch(e){location.reload()}};
+window.wrdRefreshBox=function(){const b=h('button',{type:'button',class:'pillbtn wide',onclick:e=>{e.currentTarget.disabled=true;e.currentTarget.textContent='Refreshing…';window.wrdRefreshApp()}},'Refresh app');
+  return sec('App updates',h('p',{class:'hint',style:'margin:0 0 8px'},'Added WRD to your home screen? Tap Refresh to load the newest version. Your project is saved first, so nothing is lost.'),b)};
 function saveNow(){if(window.__wrdNoSave)return;try{localStorage.setItem('wrd.project.v2',JSON.stringify(P))}catch(e){}}
 function changed(opts={}){dirty=true;try{stackSyncWords()}catch(e){}sfxDirty();try{updSfxTrack()}catch(e){}try{syncCapShine()}catch(e){}try{capPropagate()}catch(e){console.warn(e)}if(typeof syncLineToggles==='function')syncLineToggles();if(opts.tl!==false)updTimeline();updKey();
   clearTimeout(saveT);saveT=setTimeout(saveNow,500);if(CLOUD.armed){CLOUD.workT=Date.now();cloudSoon(8000)}
@@ -3315,6 +3338,52 @@ function keepTyped(ns,old){try{if(!old||!old.lines||!ns||!ns.lines||ns.mg||old.m
   /* more typed lines than the look has: extra lines take the last line's style */
   if(parts.length>N){const last=ns.lines[slots[N-1]];for(let k=N;k<parts.length;k++)keep.push(Object.assign(structuredClone(last),{text:parts[k]}))}
   ns.lines=keep;if(ns.counter&&ns.counter.on&&!keep.some(L=>/\d/.test(L.text||'')))ns.counter.on=false}catch(e){console.warn('keep typed text',e)}}
+/* ===== Look settings: one block at the bottom of the Looks tab that controls every title look (this title, or all titles at once) ===== */
+let lookScope='all',lookWho='one';
+function lookSettings(){const titles=ttlClips().filter(c=>c.s&&!c.s.mg&&c.s.lines&&c.s.lines.length);
+  if(!titles.length)return sec('Look settings',h('p',{class:'hint'},'Tap any look above to add it. Then every setting appears here: text, font, size, colours, outline, glow, shadow and timing, for this title or all your titles at once.'));
+  const sc=selClip();let base=titles.find(c=>c.id===sc.id)||titles.find(c=>T>=c.start&&T<c.start+c.s.dur)||titles[0];const Sx=base.s;
+  if(sel>=Sx.lines.length)sel=0;const multi=Sx.lines.length>1;if(!multi)lookScope='all';
+  const all=lookWho==='all'&&titles.length>1,line=!all&&multi&&lookScope==='line';
+  const L=Sx.lines[sel],targets=()=>all?titles.map(c=>c.s):[Sx];
+  const eachS=fn=>targets().forEach(fn),eachL=fn=>targets().forEach(s_=>{(line?[s_.lines[sel]]:s_.lines).forEach(l=>{if(l)fn(l,s_)})});
+  const box=sec('Look settings');
+  box.append(h('p',{class:'hint',style:'margin:0 0 8px'},(all?'Changing all '+titles.length+' titles together.':'Changing the title “'+(Sx.lines.map(l=>l.text).join(' ').slice(0,26)||'Title')+'”.')+' Tap a title on the timeline to switch which one you adjust.'));
+  if(titles.length>1)box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Apply to')),seg([{v:'one',label:'This title'},{v:'all',label:'All titles ('+titles.length+')'}],()=>all?'all':'one',v=>{lookWho=v;rebuild('looks',true)},{label:'Apply to',opts:{tl:false}})));
+  if(!all&&multi)box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Adjust')),seg([{v:'all',label:'Whole look'},{v:'line',label:'One line'}],()=>lookScope,v=>{lookScope=v;rebuild('looks',true)},{label:'Adjust scope',opts:{tl:false}})),
+    lookScope==='line'?h('div',{class:'linechips'},Sx.lines.map((ln,i)=>h('button',{type:'button','aria-pressed':String(i===sel),onclick:()=>{sel=i;rebuild('looks',true);dirty=true}},(ln.text||'Line '+(i+1)).slice(0,18)))):null);
+  if(!all){const ti=h('input',{class:'txtin','aria-label':'Line text',value:L.text,autocomplete:'off',spellcheck:'false'});ti.addEventListener('input',()=>{L.text=ti.value;changed()});
+    box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,multi?'Text · line '+(sel+1):'Text')),ti))}
+  const fsel=h('select',{class:'txtin exsel','aria-label':'Font'},...FONTS.map(f=>h('option',{value:f.id},f.name)));fsel.value=L.font;
+  fsel.addEventListener('change',()=>{commit();const f=FONT_BY[fsel.value];eachL(l=>{l.font=f.id;if(f.weights)l.weight=f.w;needFont(f,f.w,false)});changed();rebuild('looks',true)});
+  box.append(h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Font')),fsel));
+  const fd=FONT_BY[L.font]||FONTS[0];
+  if(fd.weights)box.append(slider('Weight',{min:100,max:900,step:100,get:()=>L.weight,set:v=>eachL(l=>l.weight=v),fmt:v=>Math.round(v),reset:700}));
+  box.append(
+    slider('Size',{min:20,max:600,step:1,get:()=>L.size,set:v=>{const k=v/Math.max(1,L.size);eachL(l=>l.size=Math.max(12,Math.round(l.size*k)))},fmt:v=>Math.round(v),reset:220}),
+    slider('Letter spacing',{min:-.12,max:.4,step:.005,get:()=>L.track,set:v=>eachL(l=>l.track=v),fmt:v=>(+v).toFixed(3),reset:0}),
+    multi||all?slider('Line spacing',{min:-300,max:300,step:1,get:()=>Sx.lineGap||0,set:v=>eachS(s_=>s_.lineGap=v),fmt:v=>Math.round(v),reset:0}):null,
+    h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Align')),seg([{v:'left',label:'Left'},{v:'center',label:'Center'},{v:'right',label:'Right'}],()=>L.align||'center',v=>eachL(l=>l.align=v),{label:'Align'})),
+    toggle('Italic',()=>L.italic,v=>eachL(l=>l.italic=v)),
+    slider('Move left / right',{min:-800,max:800,step:1,get:()=>L.dx||0,set:v=>{const d=v-(L.dx||0);eachL(l=>l.dx=(l.dx||0)+d)},fmt:v=>Math.round(v),reset:0}),
+    slider('Move up / down',{min:-800,max:800,step:1,get:()=>L.dy||0,set:v=>{const d=v-(L.dy||0);eachL(l=>l.dy=(l.dy||0)+d)},fmt:v=>Math.round(v),reset:0}),
+    colorCtl('Text colour',()=>L.c1,v=>eachL(l=>l.c1=v)));
+  if(L.mat&&L.mat!=='flat')box.append(colorCtl('Second colour',()=>L.c2,v=>eachL(l=>l.c2=v),{noChips:true}));
+  box.append(slider('Outline',{min:0,max:30,step:.5,get:()=>L.strokeW||0,set:v=>eachL(l=>l.strokeW=v),fmt:v=>(+v).toFixed(1),reset:0}),
+    (L.strokeW||0)>0?colorCtl('Outline colour',()=>L.strokeC||'#000000',v=>eachL(l=>l.strokeC=v),{noChips:true}):null);
+  const ens=()=>eachS(s_=>{s_.glow=s_.glow||{on:false,color:'#3d7bff',size:40,int:.5};s_.shadow=s_.shadow||{on:false,color:'#000000',op:.6,blur:12,dx:6,dy:10}});ens();
+  const G=()=>Sx.glow,SH=()=>Sx.shadow;
+  box.append(toggle('Glow',()=>G().on,v=>eachS(s_=>s_.glow.on=v),{after:()=>rebuild('looks',true)}));
+  if(G().on)box.append(colorCtl('Glow colour',()=>G().color,v=>eachS(s_=>s_.glow.color=v),{noChips:true}),slider('Glow size',{min:0,max:120,step:1,get:()=>G().size,set:v=>eachS(s_=>s_.glow.size=v),fmt:v=>Math.round(v),reset:40}),slider('Glow strength',{min:0,max:1.5,step:.01,get:()=>G().int,set:v=>eachS(s_=>s_.glow.int=v),fmt:v=>Math.round(v*100)+'%',reset:.5}));
+  box.append(toggle('Shadow',()=>SH().on,v=>eachS(s_=>s_.shadow.on=v),{after:()=>rebuild('looks',true)}));
+  if(SH().on)box.append(slider('Shadow strength',{min:0,max:1,step:.01,get:()=>SH().op,set:v=>eachS(s_=>s_.shadow.op=v),fmt:v=>Math.round(v*100)+'%',reset:.6}),slider('Shadow blur',{min:0,max:60,step:1,get:()=>SH().blur,set:v=>eachS(s_=>s_.shadow.blur=v),fmt:v=>Math.round(v),reset:12}),slider('Shadow distance',{min:0,max:60,step:1,get:()=>SH().dy,set:v=>eachS(s_=>{s_.shadow.dy=v;s_.shadow.dx=Math.round(v*.6)}),fmt:v=>Math.round(v),reset:10}));
+  if(Sx.shine)box.append(toggle('Shine sweep',()=>Sx.shine.on,v=>eachS(s_=>{if(s_.shine)s_.shine.on=v})));
+  box.append(slider('Clip length',{min:.3,max:30,step:.05,get:()=>Sx.dur,set:v=>eachS(s_=>{s_.dur=v;s_.inDur=Math.min(s_.inDur,v);if(s_.shine)s_.shine.start=Math.min(s_.shine.start,v)}),fmt:v=>(+v).toFixed(2)+'s',reset:3.5}),
+    slider('Intro length',{min:.15,max:3,step:.01,get:()=>Sx.inDur,set:v=>eachS(s_=>s_.inDur=Math.min(v,s_.dur)),fmt:v=>(+v).toFixed(2)+'s',reset:1}),
+    slider('Outro length',{min:.1,max:2.5,step:.01,get:()=>Sx.outDur,set:v=>eachS(s_=>s_.outDur=v),fmt:v=>(+v).toFixed(2)+'s',reset:.6}),
+    h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Outro')),seg([{v:'smart',label:'Best'},{v:'reverse',label:'Reverse'},{v:'fade',label:'Fade'},{v:'none',label:'Hold'}],()=>Sx.outMode,v=>eachS(s_=>s_.outMode=v),{label:'Outro'})),
+    h('p',{class:'hint'},'Works for every look. Deeper options (gradients, gloss, 3D, animation) are in their own tabs.'));
+  return box}
 function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().length?h('p',{class:'hint',style:'margin:0 0 8px'},P.cap.lookFrom?'Your captions use the look “'+P.cap.lookFrom+'”. Tap None to put them back to their caption style.':'Select a caption on the timeline, then tap a look to restyle every caption with it. None puts captions back to their caption style.'):null;
   const mkLook=(lk,g)=>{const cv=h('canvas',{width:300,height:333});const tile=h('button',{type:'button',class:'tile look',style:'--c:#f2b33d','aria-label':'Apply look '+lk.name},cv,h('span',{class:'name'},lk.name),lk.tag?h('span',{class:'newtag'},lk.tag):null);
     tile.addEventListener('click',()=>{commit();useRec('looks',lk.name);setTimeout(()=>refreshRecent('looks'),350);let c=selClip();if(c.kind==='caption'&&lk.capcfg){capApplyPreset(lk,'all');return}let ns=fromLook(lk,{aspect:P.aspect,bg:P.bg});if(c.kind!=='caption')keepTyped(ns,c.s);if(c.draft){const st=P.video?Math.min(T,Math.max(0,P.video.dur-.5)):0;if(P.video)ns.dur=Math.min(ns.dur,Math.max(.5,P.video.dur-st));c=newClip(ns,Math.round(st*100)/100);P.clips.push(c);P.sel=c.id;S=ns;linkProject();sel=0;refreshAll();seek(c.start);setPlaying(true);changed();toast(lk.name+' added at '+fmtT(c.start));return}if(c.kind==='caption'){ns=styleOnto(ns,S);P.cap.lookFrom=lk.name}else if(P.clips.length>1||P.video)ns.dur=S.dur;qHold=performance.now()+450;c.s=ns;S=ns;linkProject();sel=0;seek(c.start);setPlaying(true);dirty=true;const S1=S;lookPost(()=>{refreshAll();changed();const r=recommendKey(S1);toast(lk.name+' applied · best key: '+KEYS[r.mode].name)})});
@@ -3334,7 +3403,18 @@ function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().l
   const mine=h('div',{class:'cat',style:'--c:#7a5cff'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(myp.length)),h('span',{class:'cat-t'},'my presets')),cloudBlock(),
     h('div',{style:'display:flex;gap:8px;margin:0 0 10px'},nm,h('button',{type:'button',class:'pillbtn',onclick:()=>{if(selClip().draft&&!S.lines.length){toast('Make a title first');return}const n=(nm.value||'').trim()||('Preset '+(myp.length+1));const s_=structuredClone(S);delete s_.aspect;delete s_.bg;const arr=myPresets();const pr={name:n,tag:s_.counter&&s_.counter.on?'COUNTER':'MINE',s:s_};if(selClip().kind==='caption'){pr.capcfg=capCfgSnap(selClip());pr.caplook=capLookSnap(selClip())}arr.unshift(pr);saveMyPresets(arr.slice(0,40));rebuild('looks');toast('Saved “'+n+'” to My presets')}},'Save current')),
     myp.length?mg:h('p',{class:'hint'},'Save the selected title (animation, styling, counter, easing, motion) as your own preset to reuse it in one tap.'));
-  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · newest first')),lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'))}
+    const layerBox=(()=>{const c=selClip();const T_=ttlClips();if(!T_.length&&!capClips().length)return null;
+    const box=sec('Layers');const n=titleLanes();
+    if(c&&isTitle(c)&&!c.draft){const k=c.lane|0;
+      box.append(h('p',{class:'hint',style:'margin:0 0 8px'},'This title is on layer '+(k+1)+' of '+n+(k===n-1&&n>1?' (front)':k===0&&n>1?' (back)':'')+'. Higher layers draw in front. You can also drag a title up or down on the timeline.'),
+        h('div',{class:'pillrow'},
+          h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();ttlSetLane(c,(c.lane|0)+1);titleFixLanes();changed();refreshAll();rebuild('looks',true);toast('Title moved forward · layer '+((c.lane|0)+1))}},'Bring forward'),
+          h('button',{type:'button',class:'pillbtn',disabled:k<1?true:null,onclick:()=>{commit();ttlSetLane(c,(c.lane|0)-1);titleFixLanes();changed();refreshAll();rebuild('looks',true);toast('Title sent back · layer '+((c.lane|0)+1))}},'Send back'),
+          h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();ttlSetLane(c,n);changed();refreshAll();rebuild('looks',true);toast('Title on its own front layer')}},'New front layer')))}
+    else box.append(h('p',{class:'hint'},'Select a title on the timeline to move it between layers. Titles that overlap in time automatically get their own layer so you can adjust each one.'));
+    return box})();
+  const lookBox=lookSettings();
+  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · newest first')),lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'),lookBox,layerBox)}
 let animTgt=-1,animSide='in';
 const lineAnimOK=a=>!(a.overlay||a.custom||a.unit==='all'||a.global);
 function curAnimId(){if(animTgt===-2)return(S.img&&S.img.anim)||S.anim;const L=animTgt>=0?S.lines[animTgt]:null;return L&&L.anim?L.anim:S.anim}
@@ -4446,6 +4526,8 @@ function renderSeq(t,target,o={}){const W=target.width,H=target.height,tc=target
   return info}
 
 let T=0,playing=true,loop=true,last=performance.now();
+/* loop section: preview plays only between a start and an end marker (P.lr = {a,b,on}); never changes the export */
+const lrR=()=>{const r=P&&P.lr;return r&&r.on&&r.b>r.a+.05?r:null};
 const ICO_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',ICO_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 let AC_PLAY=null,playSrc=null,playT0=0,playOff=0,soundOn=true,playBuf=null;
 function audioCtx(){if(!AC_PLAY){const AC=window.AudioContext||window.webkitAudioContext;AC_PLAY=new AC();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}if(AC_PLAY.state!=='running'){try{AC_PLAY.resume()}catch(e){}}return AC_PLAY}
@@ -4456,7 +4538,7 @@ function startAudio(){stopAudio();if(!audOn()||!playing)return;const ac=audioCtx
   if(T>=playBuf.duration-.02)return;playSrc=ac.createBufferSource();playSrc.buffer=playBuf;playSrc.connect(ac.destination);playOff=T;playT0=ac.currentTime+.03;playSrc.start(playT0,T)}
 const audioClock=()=>playOff+Math.max(0,AC_PLAY.currentTime-playT0);
 function updSound(){const b=$('#sndBtn');if(!b)return;b.hidden=!AUDIO||(vidOn()&&!proxyOn());b.classList.toggle('on',soundOn);b.setAttribute('aria-pressed',String(soundOn));b.innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>'}
-function setPlaying(v){playing=v;if(v&&T>=seqDur()-.001)T=0;sfxStop();sfxPrevT=T<.02?-1:T-.001;if(v&&P.sfx&&P.sfx.on)try{sfxLoad()}catch(e){}if(v&&audOn())startAudio();else stopAudio();
+function setPlaying(v){playing=v;if(v&&T>=seqDur()-.001)T=0;{const R=lrR();if(v&&R&&(T<R.a-.001||T>=R.b-.001))T=R.a}sfxStop();sfxPrevT=T<.02?-1:T-.001;if(v&&P.sfx&&P.sfx.on)try{sfxLoad()}catch(e){}if(v&&audOn())startAudio();else stopAudio();
   if(vidOn()){if(v){if(Math.abs(bgV.currentTime-vT(T))>.05)try{bgV.currentTime=vT(T)}catch(e){}bgV.play().catch(()=>{})}else bgV.pause()}
   $('#playBtn').innerHTML=v?ICO_PAUSE:ICO_PLAY;$('#playBtn').setAttribute('aria-label',v?'Pause':'Play');dirty=true}
 function seek(t){T=clamp(t,0,seqDur());sfxStop();sfxPrevT=T<.02?-1:T-.001;if(vidOn()&&Math.abs(bgV.currentTime-vT(T))>.03){try{bgV.currentTime=vT(T)}catch(e){}}if(playing&&audOn())startAudio();dirty=true}
@@ -4496,6 +4578,7 @@ function loopCore(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(pending
     else if(audOn()&&playSrc&&AC_PLAY){const at=audioClock();T=followClock(T,dt,at,false);if(T>=D-.01){if(loop){T=0;startAudio()}else{T=D;setPlaying(false)}}}
     else{T+=dt;if(T>=D){if(loop){T%=D;if(audOn())startAudio()}else{T=D;setPlaying(false)}}}
     if(proxyOn()&&playing){if(bgV.paused&&!bgV.seeking&&!bgV.ended)bgV.play().catch(()=>{});const df=vT(T)-bgV.currentTime;if(Math.abs(df)>.3&&!bgV.seeking){try{bgV.currentTime=vT(T)}catch(e){}bgV.playbackRate=1}else bgV.playbackRate=clamp(1+df*.6,.9,1.1)}
+    {const R=lrR();if(R&&playing&&(T>=R.b-.005||(T<R.a-.02&&T<lastLoopT-.3)))seek(R.a)}
     dirty=true}
   try{sfxTick()}catch(e){}
   if(dirty&&!isExporting){dirty=false;drawPreview()}tickHover(now);requestAnimationFrame(loopFn)}
@@ -4601,12 +4684,33 @@ function pps(){if(!ppsW){ppsW=tlS.clientWidth;ppsT=performance.now()}return Math
 const tx=t=>TLP+t*pps();
 const txInv=x=>clamp((x-TLP)/pps(),0,seqDur());
 function clipLabel(c){if(c.s&&c.s.mg){const d=MG_BY[c.s.mg.type];const tx=c.s.lines.map(l=>l.text).filter(Boolean).join(' / ');return (d?d.name:'Motion graphic')+(tx?' · '+tx:'')}return c.kind==='caption'?(c.words||[]).map(w=>w.w).join(' '):c.s.lines.map(l=>l.text).join(' / ')}
+
+/* ===== loop section: markers on the ruler, buttons and [ ] keys ===== */
+function lrSet(k,t){const D=seqDur();P.lr=P.lr||{a:0,b:D,on:true};t=Math.round(clamp(t,0,D)*100)/100;
+  if(k==='a'){P.lr.a=Math.min(t,Math.max(0,P.lr.b-.1));if(!(P.lr.b>P.lr.a+.1))P.lr.b=D}else{P.lr.b=Math.max(t,P.lr.a+.1);if(P.lr.b>D){P.lr.b=D;P.lr.a=Math.min(P.lr.a,D-.1)}}
+  P.lr.on=true;lrDraw();lrBtns();dirty=true;try{changed({tl:false})}catch(e){}}
+function lrBtns(){const r=P.lr,on=!!lrR();const b=$('#lrOn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'Looping '+fmtS(r.a)+' – '+fmtS(r.b):'Loop section'}const c=$('#lrClr');if(c)c.hidden=!r}
+function lrDraw(){const tc=$('#tlC');if(!tc)return;let sh=$('#lrShade'),ha=$('#lrA'),hb=$('#lrB');
+  if(!sh){sh=h('div',{class:'lrshade',id:'lrShade'});ha=h('div',{class:'lrh a',id:'lrA',title:'Loop start · drag',role:'slider','aria-label':'Loop start'},h('i',null,'['));hb=h('div',{class:'lrh b',id:'lrB',title:'Loop end · drag',role:'slider','aria-label':'Loop end'},h('i',null,']'));tc.append(sh,ha,hb);
+    [[ha,'a'],[hb,'b']].forEach(([el,k])=>el.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}tlDragging=true;
+      const mv=ev=>{const r=tc.getBoundingClientRect();lrSet(k,txInv(ev.clientX-r.left))};const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);tlDragging=false;updTimeline()};
+      el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}))}
+  const r=P.lr;const show=!!(r&&r.b>r.a+.05);[sh,ha,hb].forEach(x=>x.hidden=!show);if(!show)return;const off=!lrR();
+  sh.classList.toggle('off',off);ha.classList.toggle('off',off);hb.classList.toggle('off',off);
+  sh.style.left=tx(r.a)+'px';sh.style.width=Math.max(2,(r.b-r.a)*pps())+'px';ha.style.left=tx(r.a)+'px';hb.style.left=tx(r.b)+'px'}
+(function(){const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.addEventListener('click',fn)};
+  on('lrIn',()=>{commit();lrSet('a',T);toast('Loop starts at '+fmtS(P.lr.a))});
+  on('lrOut',()=>{commit();if(!P.lr)P.lr={a:0,b:seqDur(),on:true};lrSet('b',T);toast('Loop ends at '+fmtS(P.lr.b))});
+  on('lrOn',()=>{if(!P.lr){P.lr={a:Math.max(0,T),b:seqDur(),on:true};if(P.lr.b-P.lr.a<.2)P.lr.a=0}else P.lr.on=!P.lr.on;lrDraw();lrBtns();if(P.lr.on&&playing)seek(P.lr.a);else if(P.lr.on&&(T<P.lr.a||T>P.lr.b))seek(P.lr.a);dirty=true;try{changed({tl:false})}catch(e){}toast(P.lr.on?'Looping '+fmtS(P.lr.a)+' to '+fmtS(P.lr.b)+' · drag the yellow markers to adjust':'Loop section off')});
+  on('lrClr',()=>{commit();P.lr=null;lrDraw();lrBtns();dirty=true;try{changed({tl:false})}catch(e){}toast('Loop section removed')});
+  document.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||(e.target&&e.target.isContentEditable)||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='['){e.preventDefault();commit();lrSet('a',T);toast('Loop starts at '+fmtS(P.lr.a))}else if(e.key===']'){e.preventDefault();commit();if(!P.lr)P.lr={a:0,b:seqDur(),on:true};lrSet('b',T);toast('Loop ends at '+fmtS(P.lr.b))}})})();
 function updTimeline(){if(tlDragging)return;
   const D=seqDur(),k=pps(),Wc=Math.max(tlS.clientWidth,Math.ceil(TLP*2+D*k));tlC.style.width=Wc+'px';
   const steps=[.1,.25,.5,1,2,5,10,15,30,60,120,300];const st=steps.find(x=>x*k>=64)||300;const parts=[];
   for(let i=0;i*st/2<=D+1e-6;i++){const s=i*st/2,maj=i%2===0;parts.push(`<span class="${maj?'maj':''}" style="left:${tx(s)}px">${maj?`<em>${fmtS(s)}</em>`:''}</span>`)}
   $('#ruler').innerHTML=parts.join('');
-  capLaneLayout();for(const tr of [0,1])$('#trk'+tr).replaceChildren(...P.clips.filter(c=>(c.track||0)===tr).map(clipEl));
+  try{lrDraw();lrBtns()}catch(e){console.warn('loop section',e)}try{titleFixLanes();ttlLaneLayout()}catch(e){console.warn('title layers',e)}capLaneLayout();for(const tr of [0,1])$('#trk'+tr).replaceChildren(...P.clips.filter(c=>(c.track||0)===tr).map(clipEl));
   const c=selClip(),sh=c.s.shine,ss=$('#trkS');ss.replaceChildren();
   if(sh.on&&!c.draft){const lp=sh.loop?Math.max(sh.every,sh.dur+.05):0;
     for(let s0=sh.start,i=0;s0<c.s.dur&&i<40;s0+=lp||1e9,i++){const el=h('div',{class:'clip shine'+(i?' ghost':''),style:`left:${tx(c.start+s0)}px;width:${Math.max(10,Math.min(sh.dur,c.s.dur-s0)*k)}px`},h('div',{class:'cl-l'},i?'':(SHINES.find(x=>x.id===sh.type)||{}).name||''),i?null:h('div',{class:'hr'}));
@@ -4619,29 +4723,40 @@ function updTimeline(){if(tlDragging)return;
   $('#tlDel').disabled=false;$('#ph').style.left=tx(T)+'px';try{const n=capClips().length,b=$('#tlCapAll');if(b&&b.hidden!==!n)updCapAll()}catch(e){}}
 /* ===== caption layers: captions can sit on extra layers under the main captions track (they may overlap in time there) ===== */
 const capLane=c=>(c&&c.lane)|0;
+const isTitle=c=>c&&c.kind!=='caption';
+const ttlClips=()=>P.clips.filter(isTitle);
+function titleFixLanes(){const T_=ttlClips().slice().sort((a,b)=>(a.start-b.start)||((a.lane|0)-(b.lane|0)));const lanes=[];
+  T_.forEach(c=>{const e=c.start+c.s.dur;let k=Math.max(0,c.lane|0);const free=q=>!(lanes[q]||[]).some(o=>c.start<o[1]-1e-6&&e>o[0]+1e-6);
+    if(!free(k)){k=0;while(!free(k))k++}c.lane=k;(lanes[k]=lanes[k]||[]).push([c.start,e])})}
+function titleLanes(){let m=0;ttlClips().forEach(c=>{if((c.lane|0)>m)m=c.lane|0});return Math.max(m+1,ttlClips().length>1?2:1)}
+const ttlRow=(c,L)=>L-1-Math.min(L-1,c.lane|0);
+function ttlLaneLayout(L){L=L||titleLanes();const tb=document.querySelector('.tl-body'),trk=$('#trk0');if(!tb||!trk)return;tb.style.setProperty('--ttlL',L);trk.classList.toggle('multi',L>1);
+  const lab=document.querySelector('.tl-labels .tk-ttl span');if(lab)lab.innerHTML=L>1?'Titles<small>'+L+' layers</small>':'Titles'}
+function ttlSetLane(c,k){c.lane=Math.max(0,k|0)}
 function capLanes(){let m=0;P.clips.forEach(c=>{if(c.kind==='caption'&&capLane(c)>m)m=capLane(c)});return m+1}
 const laneTB=(k,L)=>L>1?`top:${((k+.16)/L*100).toFixed(3)}%;bottom:${((L-1-k+.16)/L*100).toFixed(3)}%;`:'';
 let TLBH=0;
 /* show L caption layers: the captions row grows (on phones the timeline gets taller so nothing gets squeezed) */
 function capLaneLayout(L){L=L||capLanes();const tb=document.querySelector('.tl-body'),trk=$('#trk1');if(!tb||!trk)return;tb.style.setProperty('--capL',L);trk.classList.toggle('multi',L>1);
-  if(innerWidth<=979){if(L>1){if(!TLBH){tb.style.removeProperty('min-height');TLBH=tb.offsetHeight}tb.style.setProperty('min-height',(TLBH+22*(L-1))+'px','important')}else if(TLBH){tb.style.removeProperty('min-height');TLBH=0}}else if(TLBH){tb.style.removeProperty('min-height');TLBH=0}
+  const XL=(L-1)+(titleLanes()-1);if(innerWidth<=979){if(XL>0){if(!TLBH){tb.style.removeProperty('min-height');TLBH=tb.offsetHeight}tb.style.setProperty('min-height',(TLBH+22*XL)+'px','important')}else if(TLBH){tb.style.removeProperty('min-height');TLBH=0}}else if(TLBH){tb.style.removeProperty('min-height');TLBH=0}
   const lab=document.querySelector('.tl-labels .tk-cap span');if(lab)lab.innerHTML=L>1?'Captions<small>'+L+' layers</small>':'Captions';
   trk.querySelectorAll('.clip[data-cid]').forEach(el=>{const c=P.clips.find(x=>x.id===el.dataset.cid);if(c){const k=+el.dataset.lane>=0&&el.dataset.lane!==undefined?+el.dataset.lane:capLane(c);el.style.top=L>1?((k+.16)/L*100)+'%':'';el.style.bottom=L>1?((L-1-k+.16)/L*100)+'%':''}})}
 function clipEl(c){const s=c.s,k=pps(),isSel=c.id===P.sel,cap=c.kind==='caption',all=cap&&CAPALL.on;
   if(all)return capAllEl(c);
-  const el=h('div',{class:'clip'+(cap?' cap':'')+(isSel?' sel':''),'data-cid':cap?c.id:null,style:`left:${tx(c.start)}px;width:${Math.max(6,s.dur*k)}px;`+(cap?laneTB(capLane(c),capLanes()):''),title:clipLabel(c)});
+  const el=h('div',{class:'clip'+(cap?' cap':'')+(isSel?' sel':''),'data-cid':cap?c.id:null,style:`left:${tx(c.start)}px;width:${Math.max(6,s.dur*k)}px;`+(cap?laneTB(capLane(c),capLanes()):laneTB(ttlRow(c,titleLanes()),titleLanes())),title:clipLabel(c)+(cap?'':' · layer '+((c.lane|0)+1))});
   if(isSel&&!cap){const I=Math.min(s.inDur,s.dur),O=s.outMode==='none'?0:Math.min(s.outDur,s.dur-I);el.append(h('div',{class:'zin',style:`width:${I*k}px`}),O?h('div',{class:'zout',style:`width:${O*k}px`}):null,h('div',{class:'hd hin',style:`left:${I*k-6}px`,title:'Intro length'}),O?h('div',{class:'hd hout',style:`left:${(s.dur-O)*k-6}px`,title:'Outro length'}):null)}
   el.append(h('div',{class:'cl-l'},(cap||s.mg?'':(ANIM_BY[s.anim]?.name||'')+' · ')+clipLabel(c)),h('div',{class:'hl'}),h('div',{class:'hr'}));
   dragOn(el,e=>{const cl=e.target.classList;if(c.id!==P.sel){selectClip(c.id,{noTL:true});el.parentElement&&el.parentElement.querySelectorAll('.clip.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel')}
-      return{start:c.start,dur:s.dur,inDur:s.inDur,outDur:s.outDur,words:c.words?c.words.map(w=>({...w})):null,mode:cl.contains('hl')?'l':cl.contains('hr')?'r':cl.contains('hin')?'in':cl.contains('hout')?'out':'move'}},
-    (d,o)=>{const D=P.video?P.video.dur:1e9;
+      return{lane:c.lane|0,L:titleLanes(),start:c.start,dur:s.dur,inDur:s.inDur,outDur:s.outDur,words:c.words?c.words.map(w=>({...w})):null,mode:cl.contains('hl')?'l':cl.contains('hr')?'r':cl.contains('hin')?'in':cl.contains('hout')?'out':'move'}},
+    (d,o,ev)=>{const D=P.video?P.video.dur:1e9;
+      if(o.mode==='move'&&!cap&&ev){const trk=$('#trk0'),r=trk.getBoundingClientRect();const row=clamp(Math.floor((ev.clientY-r.top)/(r.height/(Math.max(o.L,1)))),-1,o.L);const lane=row<0?o.L:Math.max(0,o.L-1-row);if(lane!==(c.lane|0)){c.lane=lane;const L2=Math.max(titleLanes(),lane+1);ttlLaneLayout(L2);el.style.top=((L2-1-lane+.16)/L2*100)+'%';el.style.bottom=((lane+.16)/L2*100)+'%'}}
       if(o.mode==='move'){let ns=Math.max(0,o.start+d);ns=snapT(ns,c,o.dur);if(ns+o.dur>D)ns=Math.max(0,D-o.dur);c.start=Math.round(ns*100)/100;if(c.words)c.words.forEach((w,i)=>{w.s=o.words[i].s+(c.start-o.start);w.e=o.words[i].e+(c.start-o.start)})}
       else if(o.mode==='l'){const ns=clamp(o.start+d,0,o.start+o.dur-.2);c.start=Math.round(ns*100)/100;s.dur=Math.round((o.start+o.dur-c.start)*100)/100;s.inDur=Math.min(s.inDur,s.dur)}
       else if(o.mode==='r'){s.dur=clamp(Math.round((o.dur+d)*100)/100,.2,Math.min(120,D-c.start));s.inDur=Math.min(s.inDur,s.dur)}
       else if(o.mode==='in')s.inDur=clamp(Math.round((o.inDur+d)*100)/100,.1,Math.max(.1,s.dur-(s.outMode==='none'?0:s.outDur)));
       else if(o.mode==='out')s.outDur=clamp(Math.round((o.outDur-d)*100)/100,.08,Math.max(.08,s.dur-s.inDur));
       el.style.left=tx(c.start)+'px';el.style.width=Math.max(6,s.dur*pps())+'px';if(o.mode!=='move'&&o.mode!=='l')el.querySelectorAll('.hd').forEach(x=>x.remove())},
-    (moved,o)=>{if(c.kind==='caption'&&moved)capRebuild(c,s.dur);if(!moved&&(T<c.start||T>=c.start+s.dur))seek(c.start+Math.min(s.dur*.5,s.inDur+.15));refreshAll()});
+    (moved,o)=>{if(c.kind==='caption'&&moved)capRebuild(c,s.dur);if(!moved&&(T<c.start||T>=c.start+s.dur))seek(c.start+Math.min(s.dur*.5,s.inDur+.15));if(moved&&!cap&&(c.lane|0)!==o.lane){titleFixLanes();toast('Moved to title layer '+((c.lane|0)+1)+(c.lane?' (in front)':' (back)'))}refreshAll()},cap?undefined:{y:true});
   return el}
 /* caption block while captions are being selected: a selected one drags the whole selection (sideways in time, down/up onto other caption layers);
    the others are picked with the drag-select box */
@@ -6822,6 +6937,8 @@ if(ASR_CRASHED)setTimeout(()=>toast('Your device ran out of memory while making 
       h('div',{class:'who'},h('div',{class:'av'},(L.user||'?').slice(0,1).toUpperCase()),h('div',null,h('b',null,'@'+(L.user||'')),h('span',null,left),h('div',null,h('span',{class:'plan'+(d!=null&&d<=7?' warn':'')},L.planName+(L.maxRes?' · '+L.maxRes+'p export':' · up to 4K'))))),
       helpBox(L),
       h('div',{class:'rows ptacct'},ptRow()),
+      h('button',{type:'button',class:'rfbtn',onclick:e=>{e.currentTarget.disabled=true;e.currentTarget.textContent='Refreshing…';window.wrdRefreshApp()}},'Refresh app · get the newest version'),
+      h('p',{class:'note'},'On a phone with WRD added to your home screen? Tap Refresh to load updates. Your project is saved first.'),
       h('label',{class:'sw-toggle'},h('span',null,'Stay signed in on this device'),stay,h('i')),
       h('p',{class:'note'},'Turn this off on shared or public computers: closing WRD will sign you out.'),
       h('div',{class:'btns'},
