@@ -2911,6 +2911,9 @@ const Engine=(()=>{
     if(drew&&atm.flash>0&&S.atmo.textFlash){X.save();X.globalCompositeOperation='source-atop';X.fillStyle=`rgba(255,255,255,${clamp(atm.flash*.8*S.atmo.int)})`;X.fillRect(0,0,W,H);X.restore()}
     };
     /* per-word 3D: each word with its own 3D is drawn on its own (its own safe zone), the other words together */
+    /* per-word glow: S.glow.words = {wordIndex:true} draws the glow from only those words (null = whole text) */
+    const gMode=!!(S.glow&&S.glow.on&&S.glow.words&&typeof S.glow.words==='object'),gW=gMode?new Set(Object.keys(S.glow.words).filter(k=>S.glow.words[k]).map(Number)):null;let GWc=null;
+    if(gMode&&gW.size&&!opts.onlyW&&!S.mg){const PRg={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};drawFace({only:gW},PRg);if(PRg.x1>PRg.x0){GWc=small(sc,'glowW',W,H);const gx=GWc.x;gx.setTransform(1,0,0,1,0,0);gx.globalAlpha=1;gx.globalCompositeOperation='source-over';gx.clearRect(0,0,W,H);gx.drawImage(sc.X.c,0,0)}}
     const wl=opts.onlyW?[]:d3Words(S,lay);
     if(opts.onlyW)drawFace({only:opts.onlyW},R);
     else if(wl.length){const own=new Set(wl.map(o=>o.w.gi));
@@ -2949,6 +2952,8 @@ const Engine=(()=>{
         T.globalCompositeOperation='source-over';T.globalAlpha=1;T.clearRect(0,0,W,H);T.drawImage(fc,0,0);T.globalCompositeOperation='source-atop';T.fillStyle=D3.sideMode==='auto'?`rgba(0,0,0,${.35+.4*D3.shade})`:D3.side;T.fillRect(0,0,W,H);T.globalCompositeOperation='source-over';
         const steps=Math.min(N,40);for(let i=steps;i>=1;i--)V.drawImage(sc.T.c,dx*i/steps,dy*i/steps)}
       V.drawImage(fc,0,0);V.setTransform(1,0,0,1,0,0);return{src:sc.V.c,srcA:q.a}};
+    let gSrc=null,gA=1;
+    if(GWc){const r=ident?{src:GWc.c,srcA:tr.a}:draw3(GWc.c,tr,b.cx,tr.top?b.top:b.cy);const G2=small(sc,'glowW2',W,H);const g2=G2.x;g2.setTransform(1,0,0,1,0,0);g2.globalAlpha=1;g2.globalCompositeOperation='source-over';g2.clearRect(0,0,W,H);g2.drawImage(r.src,0,0);gSrc=G2.c;gA=r.srcA}
     /* per-word 3D (3D tab › word chips): each word with its own rotation / idle motion is cut out and turned around its own centre */
     if(drew&&wl.length){
       const ACC=small(sc,'w3acc',W,H);const Ax=ACC.x;Ax.setTransform(1,0,0,1,0,0);Ax.globalAlpha=1;Ax.globalCompositeOperation='source-over';Ax.clearRect(0,0,W,H);
@@ -2977,7 +2982,7 @@ const Engine=(()=>{
       flare(tc,(p1[0]+p2[0])/2+fo*fwid*.5,(p1[1]+p2[1])/2+lay.em*.06+(F.y||0)*lay.base,fwid*fw,lay.em,F.color,F.int*fadeO*tr.a*fa*boost,F.thick??1,{glow:F.glow??1,gs:F.gs??1,core:F.core||'#ffffff',spark})}
     if(S.shadow&&S.shadow.on&&S.shadow.op>0){const sh=S.shadow;const bl=blurred(sc,src,W,H,Math.max(.5,sh.blur*lay.base),sh.color,'gS');tc.globalAlpha=clamp(sh.op*srcA);tc.drawImage(bl,sh.dx*lay.base,sh.dy*lay.base,W,H);tc.globalAlpha=1}
     if(PGu&&ident){tc.globalCompositeOperation='lighter';tc.globalAlpha=clamp(srcA);tc.drawImage(PGc.c,0,0);tc.globalAlpha=1;tc.globalCompositeOperation='source-over'}
-    if(S.glow.on&&S.glow.int>0){const pb_=1;for(const [bl,inten,key] of (FAST?[[S.glow.size*lay.base*.7,S.glow.int*2.1*boost*pb_,'gW']]:[[S.glow.size*lay.base,S.glow.int*1.5*boost*pb_,'gW'],[S.glow.size*lay.base*.3,S.glow.int*1.1*boost*pb_,'gT']])){const g_=blurred(sc,src,W,H,Math.max(1,bl),S.glow.color,key);let a=inten*srcA;while(a>.01){tc.globalAlpha=Math.min(1,a);tc.drawImage(g_,0,0,W,H);a-=1}}tc.globalAlpha=1}
+    if(S.glow.on&&S.glow.int>0&&!(gMode&&!gSrc)){const pb_=1;const gS_=gSrc||src,gAa=gSrc?gA:srcA;for(const [bl,inten,key] of (FAST?[[S.glow.size*lay.base*.7,S.glow.int*2.1*boost*pb_,'gW']]:[[S.glow.size*lay.base,S.glow.int*1.5*boost*pb_,'gW'],[S.glow.size*lay.base*.3,S.glow.int*1.1*boost*pb_,'gT']])){const g_=blurred(sc,gS_,W,H,Math.max(1,bl),S.glow.color,key);let a=inten*gAa;while(a>.01){tc.globalAlpha=Math.min(1,a);tc.drawImage(g_,0,0,W,H);a-=1}}tc.globalAlpha=1}
     tc.globalAlpha=srcA;tc.drawImage(src,0,0);tc.globalAlpha=1;
     for(const ex of SX){const sh_=ex.sh,sp=ex.sp,gb=ex.geo?ex.geo.block:b;if(!(sh_.type==='glint'||sh_.type==='lens'))continue;{const em=ex.geo?ex.geo.em:lay.em,col=sh_.color==='#ffffff'?'#bcd4ff':sh_.color,I=sh_.int*fadeO;
       if(sh_.type==='glint'){const gl_=ex.geo?ex.geo.glyphs:lay.glyphs;if(gl_.length){const last=gl_[gl_.length-1],first=gl_[Math.min(gl_.length-1,Math.floor(gl_.length*.35))];
@@ -3877,6 +3882,23 @@ function charSec(L){const txt=L.text||'';const key=S.lines.indexOf(L)+'|'+txt;if
 let sizeScope='line',moveStep=10,glossTgt=-1;
 const GLOSS=[{id:'classic',name:'Classic',d:'A hard-edged glossy top half, like a shiny button or app icon.'},{id:'soft',name:'Wet',d:'A soft wet sheen on top with a little light bouncing up from the bottom.'},{id:'bubble',name:'Bubble',d:'A rounded candy-shell highlight across the top of the letters.'},{id:'streak',name:'Glass Streak',d:'Diagonal light streaks, like light hitting a glass surface.'},{id:'edge',name:'Edge Shine',d:'Bright, crisp rims along the top edges of every letter.'}];
 const GLPRE=[{n:'Wet look',g:{style:'soft',amt:.8,size:.55}},{n:'Candy shell',g:{style:'bubble',amt:.9,size:.55}},{n:'Shiny button',g:{style:'classic',amt:.75,size:.5}},{n:'Glass',g:{style:'streak',amt:.8,size:.5}},{n:'Crisp rims',g:{style:'edge',amt:1,size:.5}}];
+/* My saved styles: keep what the selected line looks like (material/gradient, or gloss) and reuse it in one tap, like the built-in tiles */
+function mySavedBox(kind,T){const mat=kind==='mat',KEY=mat?'wrd.mymats':'wrd.mygloss',MK=['mat','c1','c2','c3','gAng','gH','gm','bevel','metal','strokeW','strokeC'];
+  const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.cfg):[]}catch(e){return[]}};
+  const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,40)))}catch(e){toast('Couldn’t save on this device')}};
+  const L=T[0],list=load(),rb=()=>{rebuild(mat?'grad':'gloss',true);if(mat)try{rebuild('style',true)}catch(e){}};
+  const grab=()=>{if(mat){const c={};MK.forEach(k=>{if(L[k]!==undefined)c[k]=structuredClone(L[k])});return c}return L.gl&&L.gl.amt>0?structuredClone(L.gl):null};
+  const put=cfg=>{commit();T.forEach(o=>{if(mat){MK.forEach(k=>{if(cfg[k]!==undefined)o[k]=structuredClone(cfg[k]);else if(k!=='mat')delete o[k]})}else o.gl=structuredClone(cfg)});changed();rb()};
+  const grid=h('div',{class:'grid2',style:'grid-template-columns:repeat(3,1fr)'});
+  list.forEach((it,idx)=>{const cv=h('canvas',{width:220,height:150});const tile=h('button',{type:'button',class:'tile mat',style:'--c:#7a5cff','aria-label':'Apply '+it.name},cv,h('span',{class:'name'},it.name));
+    tile.addEventListener('click',()=>{put(it.cfg);toast(it.name+' applied · '+(T.length>1?'all lines':'this line only'))});
+    queueRender(()=>{const base={text:'Aa',font:L.font,weight:L.weight,size:420,track:-.02};const st=miniState({anim:'slide1',inDur:.05,lines:[Ln(mat?Object.assign(base,{c1:'#ffffff'},it.cfg):Object.assign(base,{mat:L.mat,c1:(L.mat==='flat'&&/^#f{6}$/i.test(L.c1)?'#3d7bff':L.c1),c2:L.c2,c3:L.c3,gAng:L.gAng,metal:L.metal,gl:it.cfg}))],glow:{on:false}});st.aspect='22:15';renderMini(cv,st,1)});
+    const x=h('span',{class:'x',role:'button','aria-label':'Delete '+it.name},'×');x.addEventListener('click',e=>{e.stopPropagation();const a=load();a.splice(idx,1);save(a);rb();toast('Deleted')});tile.append(x);grid.append(tile)});
+  const nm=h('input',{class:'txtin',placeholder:mat?'Name this style (e.g. Gold chrome)':'Name this gloss (e.g. Wet shine)',maxlength:'32'});
+  const btn=h('button',{type:'button',class:'pillbtn',onclick:()=>{const c=grab();if(!c){toast(mat?'Style a line first':'Pick a gloss first');return}const a=load();const n=(nm.value||'').trim()||((mat?'Style ':'Gloss ')+(a.length+1));a.unshift({name:n,cfg:c,t:Date.now()});save(a);toast('Saved “'+n+'” to '+TITLE_());rb()}},'Save current');
+  const TITLE_=()=>mat?'My material styles':'My gloss styles';
+  return h('div',{class:'cat',style:'--c:#7a5cff'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(list.length)),h('span',{class:'cat-t'},mat?'my material styles':'my gloss styles')),
+    h('div',{style:'display:flex;gap:8px;margin:0 0 10px'},nm,btn),list.length?grid:h('p',{class:'hint'},mat?'Make a gradient, metal or any material you like, then tap Save current to keep it and reuse it in one tap.':'Set up a gloss you like, then tap Save current to keep it and reuse it in one tap.'))}
 function buildGloss(){const p=h('div',{class:'panel'});if(glossTgt>=S.lines.length)glossTgt=-1;const T=S.lines.length<2?S.lines:glossTgt>=0?[S.lines[glossTgt]]:S.lines,L=T[0],allT=T.length>1;
   const on=o=>o.gl&&o.gl.amt>0;const G=()=>L.gl||{style:'classic',amt:0,size:.5,color:'#ffffff'};
   const setAll=fn=>{T.forEach(o=>{o.gl=Object.assign({style:'classic',amt:.7,size:.5,color:'#ffffff'},o.gl||{});fn(o.gl)})};
@@ -3897,6 +3919,7 @@ function buildGloss(){const p=h('div',{class:'panel'});if(glossTgt>=S.lines.leng
       colorCtl('Gloss color',()=>G().color||'#ffffff',v=>setAll(gl=>gl.color=v)),
       h('p',{class:'hint'},(d?d.d+' ':'')+'Works on top of any material, gradient or metal.')))}
   else p.append(h('p',{class:'hint'},'Pick a gloss style to add a shiny, wet or glassy highlight on top of your text. It works with every material, gradient and metal.'));
+  p.append(mySavedBox('gloss',T));
   return p}
 function sizeTargets(){if(sizeScope==='titles'){const cs=P.clips.filter(c=>c.kind!=='caption').map(c=>c.s);if(!cs.length)cs.push(S);return cs.map(s_=>({s:s_,lines:s_.lines}))}
   if(sizeScope==='all'||S.lines.length<2)return[{s:S,lines:S.lines}];return[{s:S,lines:[S.lines[Math.min(sel,S.lines.length-1)]]}]}
@@ -4015,6 +4038,7 @@ function buildGrad(){const p=h('div',{class:'panel'});const T=gTargets(),L=T[0],
     slider('Gradient height',{min:.2,max:3,step:.01,get:()=>L.gH??1,set:v=>each(o=>o.gH=v),fmt:v=>Math.round(v*100)+'%',reset:1}),
     isG?slider('Metallic',{min:0,max:1,step:.01,get:()=>L.metal??(M.metal?1:0),set:v=>each(o=>o.metal=v),fmt:v=>Math.round(v*100)+'%',reset:M.metal?1:0}):null,
     !allT&&S.lines.length>1?h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();S.lines.forEach(o=>{if(o!==L)Object.assign(o,{mat:L.mat,c1:L.c1,c2:L.c2,c3:L.c3,gAng:L.gAng,gH:L.gH,metal:L.metal,gm:L.gm?structuredClone(L.gm):undefined})});changed();gradTgt=-1;rebuild('grad',true);toast('Gradient copied to all lines')}},'Apply this gradient to all lines'):null));
+  p.append(mySavedBox('mat',T));
   return p}
 /* ---------- Style › Apply style to: All lines · a line · individual words (same picker as the Shine tab) ---------- */
 let styleScope='line',wsSel=new Set(),wsKey='',wsCol='#ffd60a',wsOut='#000000',wsW=4;
@@ -4078,7 +4102,7 @@ function buildStyle(){const L=cur();const p=h('div',{class:'panel'});const g=h('
     slider('Outline',{min:0,max:14,step:.1,get:()=>L.strokeW,set:v=>{L.strokeW=v;ssync('strokeW')},fmt:v=>(+v).toFixed(1),reset:0}),
     colorCtl('Outline color',()=>L.strokeC,v=>{L.strokeC=v;ssync('strokeC')},{noChips:true}),
     S.lines.length>1?h('button',{type:'button',class:'pillbtn',onclick:()=>{S.lines.forEach(o=>{if(o!==L)Object.assign(o,{mat:L.mat,c1:L.c1,c2:L.c2,c3:L.c3,gAng:L.gAng,gH:L.gH,gm:L.gm?structuredClone(L.gm):undefined,bevel:L.bevel,strokeW:L.strokeW,strokeC:L.strokeC,metal:L.metal})});changed();toast('Style copied to all lines')}},'Apply to all lines'):null));}
-  p.append(sec('Glow',toggle('Glow on',()=>S.glow.on,v=>S.glow.on=v),colorCtl('Glow color',()=>S.glow.color,v=>S.glow.color=v),
+  p.append(sec('Glow',toggle('Glow on',()=>S.glow.on,v=>S.glow.on=v),glowWordsCtl(),colorCtl('Glow color',()=>S.glow.color,v=>S.glow.color=v),
     slider('Size',{min:0,max:160,step:1,get:()=>S.glow.size,set:v=>S.glow.size=v,fmt:v=>Math.round(v),reset:40}),
     slider('Intensity',{min:0,max:2.5,step:.01,get:()=>S.glow.int,set:v=>S.glow.int=v,reset:.5})));
   /* glow on one line / word (like the baby-blue glow on “Plugs”): its own colour, strength and size */
@@ -4180,6 +4204,15 @@ function d3W(o,b){if(!o)return null;if(o.v===2)return o;b=b||{};const r={v:2};co
   if('idle' in o&&o.idle&&o.idle!=='none'&&!(legacy&&o.idle===b.idle)){r.idle=o.idle;if('idleAmt' in o)r.idleAmt=o.idleAmt}
   ['depth','sideMode','side','shade'].forEach(k=>{if(k in o)r[k]=o[k]});return r}
 function d3WordList(){const out=[];(S.lines||[]).forEach(L=>{String(L.text||'').split(/\s+/).filter(Boolean).forEach(w=>out.push(L.float?null:w))});return S.mg?[]:out}
+/* Glow on chosen words: tap the words that should glow (titles and captions) */
+function glowWordsCtl(){const WL=d3WordList();const words=WL.map((t,i)=>[t,i]).filter(x=>x[0]!=null);if(words.length<1)return null;
+  const mode=S.glow.words&&typeof S.glow.words==='object'?'words':'all',isCap=selClip().kind==='caption';
+  const box=h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Glow on')),seg([{v:'all',label:'Whole text'},{v:'words',label:'Chosen words'}],()=>mode,v=>{commit();if(v==='all')S.glow.words=null;else{S.glow.on=true;S.glow.words=S.glow.words&&typeof S.glow.words==='object'?S.glow.words:{}}changed();rebuild('style',true)},{label:'Glow on'}));
+  if(mode==='words'){const G=S.glow.words,on=i=>!!G[i];
+    box.append(h('div',{class:'linechips glowwords'},...words.map(([t,i])=>h('button',{type:'button','aria-pressed':String(on(i)),class:on(i)?'own':null,onclick:()=>{commit();const o=Object.assign({},S.glow.words);if(o[i])delete o[i];else o[i]=true;S.glow.words=o;changed();rebuild('style',true)}},t))),
+      h('div',{class:'pillrow'},h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();const o={};words.forEach(([t,i])=>o[i]=true);S.glow.words=o;changed();rebuild('style',true)}},'All words'),h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();S.glow.words={};changed();rebuild('style',true)}},'Clear')),
+      h('p',{class:'hint'},Object.keys(G).length?'Only the highlighted words glow.'+(isCap?' Words are counted inside each caption, so this follows your “Style edits apply to every caption” setting in the Video tab.':''):'Tap the words that should glow. Nothing glows until you pick one.'))}
+  return box}
 function buildD3(){/* live view of the selected clip's 3D settings: when a caption edit is copied to every caption the 3D object is replaced, so a fixed reference would leave the sliders changing an object nobody draws */
   const d=new Proxy({},{get:(_,k)=>S.d3[k],set:(_,k,v)=>{S.d3[k]=v;return true},has:(_,k)=>k in S.d3,ownKeys:()=>Reflect.ownKeys(S.d3),getOwnPropertyDescriptor:(_,k)=>({value:S.d3[k],enumerable:true,configurable:true,writable:true})});const p=h('div',{class:'panel'});
   {const caps=capClips(),isCap=selClip().kind==='caption';if(caps.length){const box=sec('3D for',seg([{v:'cap',label:'Caption styles'},{v:'look',label:'This look'}],()=>isCap?'cap':'look',v=>shineFor(v),{label:'3D for'}),
