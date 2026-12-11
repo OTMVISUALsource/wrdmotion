@@ -1829,8 +1829,8 @@ function arcPlace(p,u,G){const A=(G.S&&G.S.arc)||{},ln=u.ln,em=u.em,W_=Math.max(
     if(A.rot){const ca=Math.cos(A.rot),sa=Math.sin(A.rot),dx=px-ln.cx,dy=py-ln.cy;px=ln.cx+dx*ca-dy*sa;py=ln.cy+dx*sa+dy*ca;rot+=A.rot}}
   else if(mode==='orbit'){
     /* text on a ring seen in perspective: near letters big and bright, far letters small and dim */
-    const Dp=A.depth??1,tl=A.tilt??.34,R=Math.max(em*1.2,W_/(2.05*k)),d=(s-W_/2)/R+(A.spin||0)*G.t*1.6,sn=Math.sin(d),cs_=Math.cos(d);
-    px=ln.cx+R*sn;py=ln.cy+R*tl*(cs_-.0)-R*tl*.0;rot=sn*tl*.55;gs=1+.34*Dp*cs_;sxm=.42+.58*Math.abs(cs_)**.5;am=.18+.82*(.5+.5*cs_)**(.6+.4*Dp);
+    const Dp=A.depth??1,tl=A.tilt??.34,R=Math.max(em*1.2,W_/(1.7*k)),d=(s-W_/2)/R+Math.sin((A.spin||0)*G.t*4)*.2,sn=Math.sin(d),cs_=Math.cos(d);
+    px=ln.cx+R*sn;py=ln.cy+R*tl*(cs_-.0)-R*tl*.0;rot=sn*tl*.55;gs=1+.28*Dp*cs_;sxm=.3+.7*Math.abs(cs_);am=.18+.82*(.5+.5*cs_)**(.6+.4*Dp);
     if(A.rot){const ca=Math.cos(A.rot),sa=Math.sin(A.rot),dx=px-ln.cx,dy=py-ln.cy;px=ln.cx+dx*ca-dy*sa;py=ln.cy+dx*sa+dy*ca;rot+=A.rot}}
   else if(mode==='helix'){
     const Dp=A.depth??1,wv=A.waves??1.5,ph=(s/W_-.5)*2*Math.PI*wv+(A.spin||0)*G.t*2.6,sn=Math.sin(ph),cs_=Math.cos(ph),amp=em*.62*k*(A.dir||1);
@@ -3480,6 +3480,24 @@ function bendEditor(){const c=selClip();
 let LKHOST=null;
 function lookBlocks(){const a=[];try{const o=lookStyleOptions();if(o)a.push(o)}catch(e){console.warn('look options',e)}try{a.push(bendEditor())}catch(e){console.warn('bend editor',e)}return a}
 function lookStyleRefresh(){if(!LKHOST||!LKHOST.isConnected)return;const sc=LKHOST.closest('.panel-wrap,.panels,.panel')||null;LKHOST.replaceChildren(...lookBlocks())}
+/* Looks organiser: category chips + search */
+const LKF={q:'',cat:'all'};
+const LK_CATS=[['all','All'],['new','New'],['curved','Curved'],['captions','Captions'],['counter','Counters'],['3d','3D'],['glow','Glow & neon'],['atmo','Atmosphere'],['simple','Simple']];
+function lkCats(lk){const st=lk.s||{},c=[];if(lk.pin||lk.tag==='NEW'||lk.tag==='HYBRID')c.push('new');
+  if(st.anim==='arctext'||(st.lines||[]).some(L=>L.anim==='arctext'))c.push('curved');if(lk.cap||lk.capcfg)c.push('captions');if(lk.tag==='COUNTER'||(st.counter&&st.counter.on))c.push('counter');
+  if(st.d3&&st.d3.depth>0)c.push('3d');if((st.glow&&st.glow.on)||(st.lines||[]).some(L=>L.mat==='neon'))c.push('glow');if(st.atmo&&st.atmo.type&&st.atmo.type!=='none')c.push('atmo');
+  if(!c.filter(x=>x!=='new').length)c.push('simple');return c}
+function lkHay(lk){const st=lk.s||{};return ((lk.name||'')+' '+(lk.tag||'')+' '+lkCats(lk).join(' ')+' '+(st.lines||[]).map(L=>L.text||'').join(' ')+' '+(st.lines||[]).map(L=>(L.font||'')+' '+(L.mat||'')).join(' ')).toLowerCase()}
+function lookFilterBar(g,cap){const byName=new Map(LOOKS.map(l=>[l.name,l]));const tiles=[...g.children].map(t=>{const m=/^Apply look (.*)$/.exec(t.getAttribute('aria-label')||'');const lk=m&&byName.get(m[1]);return{t,lk,none:t.classList.contains('none'),cats:lk?lkCats(lk):[],hay:lk?lkHay(lk):''}});
+  const cnt=h('span',{class:'hint',style:'margin:0'}),chips=h('div',{class:'pillrow lkchips',style:'overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px'});
+  const inp=h('input',{class:'txtin',type:'search',placeholder:'Search looks…','aria-label':'Search looks',value:LKF.q,style:'width:100%'});
+  const apply=()=>{const q=LKF.q.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;tiles.forEach(o=>{let ok;if(o.none)ok=!q.length&&LKF.cat==='all';else ok=(LKF.cat==='all'||o.cats.includes(LKF.cat))&&q.every(w=>o.hay.includes(w));o.t.style.display=ok?'':'none';if(ok&&!o.none)n++});
+    cnt.textContent=n+(n===1?' look':' looks')+(LKF.q||LKF.cat!=='all'?' found':'');chips.querySelectorAll('button').forEach(b=>{const on=b.dataset.c===LKF.cat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+    empty.style.display=n?'none':''};
+  const empty=h('p',{class:'hint',style:'display:none'},'No looks match. Try another word or tap All.');
+  LK_CATS.forEach(([id,label])=>{const k=id==='all'?tiles.filter(o=>!o.none).length:tiles.filter(o=>o.cats.includes(id)).length;if(id!=='all'&&!k)return;const b=h('button',{type:'button',class:'pillbtn','data-c':id,style:'flex:none',onclick:()=>{LKF.cat=id;apply()}},label+' ',h('small',{style:'opacity:.6'},String(k)));chips.append(b)});
+  let tm=0;inp.addEventListener('input',()=>{LKF.q=inp.value;clearTimeout(tm);tm=setTimeout(apply,80)});apply();
+  return h('div',{class:'lkbar',style:'position:sticky;top:0;z-index:5;background:var(--bg,#0d0f16);padding:8px 0 6px;display:flex;flex-direction:column;gap:8px'},inp,chips,cnt,empty)}
 function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().length?h('p',{class:'hint',style:'margin:0 0 8px'},P.cap.lookFrom?'Your captions use the look “'+P.cap.lookFrom+'”. Tap None to put them back to their caption style.':'Select a caption on the timeline, then tap a look to restyle every caption with it. None puts captions back to their caption style.'):null;
   const mkLook=(lk,g)=>{const cv=h('canvas',{width:300,height:333});const tile=h('button',{type:'button',class:'tile look',style:'--c:#f2b33d','aria-label':'Apply look '+lk.name},cv,h('span',{class:'name'},lk.name),lk.tag?h('span',{class:'newtag'},lk.tag):null);
     tile.addEventListener('click',()=>{commit();useRec('looks',lk.name);setTimeout(()=>refreshRecent('looks'),350);let c=selClip();if(c.kind==='caption'&&lk.capcfg){capApplyPreset(lk,'all');return}let ns=fromLook(lk,{aspect:P.aspect,bg:P.bg});if(c.kind!=='caption')keepTyped(ns,c.s);if(c.draft){const st=P.video?Math.min(T,Math.max(0,P.video.dur-.5)):0;if(P.video)ns.dur=Math.min(ns.dur,Math.max(.5,P.video.dur-st));c=newClip(ns,Math.round(st*100)/100);P.clips.push(c);P.sel=c.id;S=ns;linkProject();sel=0;refreshAll();seek(c.start);setPlaying(true);changed();toast(lk.name+' added at '+fmtT(c.start));return}if(c.kind==='caption'){ns=styleOnto(ns,S);P.cap.lookFrom=lk.name}else if(P.clips.length>1||P.video)ns.dur=S.dur;qHold=performance.now()+450;c.s=ns;S=ns;linkProject();sel=0;seek(c.start);setPlaying(true);dirty=true;const S1=S;lookPost(()=>{refreshAll();changed();const r=recommendKey(S1);toast(lk.name+' applied · best key: '+KEYS[r.mode].name)})});
@@ -3511,7 +3529,8 @@ function buildLooks(){const g=h('div',{class:'grid2'});const lkHint=capClips().l
     else box.append(h('p',{class:'hint'},'Select a title on the timeline to move it between layers. Titles that overlap in time automatically get their own layer so you can adjust each one.'));
     return box})();
   LKHOST=h('div',{class:'lkhost',style:'display:flex;flex-direction:column;gap:14px'},...lookBlocks());
-  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · newest first')),lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'),layerBox,LKHOST)}
+  const lkBar=lookFilterBar(g);const lkEmpty=lkBar.querySelector('p');
+  return h('div',{class:'panel'},tileLineToggle(),glowLineBox(),mine,recentBlock('looks',(id,gg)=>{const lk=LOOKS.find(l=>l.name===id);if(lk)mkLook(lk,gg)}),h('div',{class:'cat',style:'--c:#f2b33d'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(LOOKS.length)),h('span',{class:'cat-t'},'looks · browse by type or search')),lkBar,lkHint,g),h('p',{class:'hint'},'A look replaces text, fonts, animation, shine and 3D. Your aspect ratio and background stay. None removes it.'),layerBox,LKHOST)}
 let animTgt=-1,animSide='in';
 const lineAnimOK=a=>!(a.overlay||a.custom||a.unit==='all'||a.global);
 function curAnimId(){if(animTgt===-2)return(S.img&&S.img.anim)||S.anim;const L=animTgt>=0?S.lines[animTgt]:null;return L&&L.anim?L.anim:S.anim}
