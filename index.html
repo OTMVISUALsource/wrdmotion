@@ -3883,6 +3883,8 @@ let sizeScope='line',moveStep=10,glossTgt=-1;
 const GLOSS=[{id:'classic',name:'Classic',d:'A hard-edged glossy top half, like a shiny button or app icon.'},{id:'soft',name:'Wet',d:'A soft wet sheen on top with a little light bouncing up from the bottom.'},{id:'bubble',name:'Bubble',d:'A rounded candy-shell highlight across the top of the letters.'},{id:'streak',name:'Glass Streak',d:'Diagonal light streaks, like light hitting a glass surface.'},{id:'edge',name:'Edge Shine',d:'Bright, crisp rims along the top edges of every letter.'}];
 const GLPRE=[{n:'Wet look',g:{style:'soft',amt:.8,size:.55}},{n:'Candy shell',g:{style:'bubble',amt:.9,size:.55}},{n:'Shiny button',g:{style:'classic',amt:.75,size:.5}},{n:'Glass',g:{style:'streak',amt:.8,size:.5}},{n:'Crisp rims',g:{style:'edge',amt:1,size:.5}}];
 /* My saved styles: keep what the selected line looks like (material/gradient, or gloss) and reuse it in one tap, like the built-in tiles */
+const WRD_BUILD='Build 2026-12-11 · curved looks, bend editor, word glow, saved styles';
+function placeSaved(p,box){const f=p.children[0];if(f&&/^Apply/i.test(f.textContent||''))f.after(box);else p.prepend(box)}
 function mySavedBox(kind,T){const mat=kind==='mat',KEY=mat?'wrd.mymats':'wrd.mygloss',MK=['mat','c1','c2','c3','gAng','gH','gm','bevel','metal','strokeW','strokeC'];
   const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.cfg):[]}catch(e){return[]}};
   const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,40)))}catch(e){toast('Couldn’t save on this device')}};
@@ -3919,7 +3921,7 @@ function buildGloss(){const p=h('div',{class:'panel'});if(glossTgt>=S.lines.leng
       colorCtl('Gloss color',()=>G().color||'#ffffff',v=>setAll(gl=>gl.color=v)),
       h('p',{class:'hint'},(d?d.d+' ':'')+'Works on top of any material, gradient or metal.')))}
   else p.append(h('p',{class:'hint'},'Pick a gloss style to add a shiny, wet or glassy highlight on top of your text. It works with every material, gradient and metal.'));
-  p.append(mySavedBox('gloss',T));
+  placeSaved(p,mySavedBox('gloss',T));
   return p}
 function sizeTargets(){if(sizeScope==='titles'){const cs=P.clips.filter(c=>c.kind!=='caption').map(c=>c.s);if(!cs.length)cs.push(S);return cs.map(s_=>({s:s_,lines:s_.lines}))}
   if(sizeScope==='all'||S.lines.length<2)return[{s:S,lines:S.lines}];return[{s:S,lines:[S.lines[Math.min(sel,S.lines.length-1)]]}]}
@@ -4038,7 +4040,7 @@ function buildGrad(){const p=h('div',{class:'panel'});const T=gTargets(),L=T[0],
     slider('Gradient height',{min:.2,max:3,step:.01,get:()=>L.gH??1,set:v=>each(o=>o.gH=v),fmt:v=>Math.round(v*100)+'%',reset:1}),
     isG?slider('Metallic',{min:0,max:1,step:.01,get:()=>L.metal??(M.metal?1:0),set:v=>each(o=>o.metal=v),fmt:v=>Math.round(v*100)+'%',reset:M.metal?1:0}):null,
     !allT&&S.lines.length>1?h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();S.lines.forEach(o=>{if(o!==L)Object.assign(o,{mat:L.mat,c1:L.c1,c2:L.c2,c3:L.c3,gAng:L.gAng,gH:L.gH,metal:L.metal,gm:L.gm?structuredClone(L.gm):undefined})});changed();gradTgt=-1;rebuild('grad',true);toast('Gradient copied to all lines')}},'Apply this gradient to all lines'):null));
-  p.append(mySavedBox('mat',T));
+  placeSaved(p,mySavedBox('mat',T));
   return p}
 /* ---------- Style › Apply style to: All lines · a line · individual words (same picker as the Shine tab) ---------- */
 let styleScope='line',wsSel=new Set(),wsKey='',wsCol='#ffd60a',wsOut='#000000',wsW=4;
@@ -4089,6 +4091,7 @@ function buildStyle(){const L=cur();const p=h('div',{class:'panel'});const g=h('
     queueRender(()=>{const st=miniState({anim:'slide1',inDur:.05,lines:[Ln({text:'Aa',font:L.font,weight:L.weight,size:420,mat:id,c1:L.c1,c2:L.c2,gAng:L.gAng,track:-.02})],glow:{on:false}});st.aspect='5:4';renderMini(cv,st,1)})};newFirst(Object.entries(MATS),x=>x[1].isNew).forEach(([id,M])=>mkMat(id,M,g));
   p.append(recentBlock('mat',(id,gg)=>{if(MATS[id])mkMat(id,MATS[id],gg)},3));
   const M=MATS[L.mat]||MATS.flat;
+  if(L&&S.lines.length)p.append(mySavedBox('mat',styleScope==='all'?S.lines:[L]));
   p.append(h('div',{class:'cat',style:'--c:#57e36b'},h('div',{class:'cat-h'},h('span',{class:'cat-n'},String(Object.keys(MATS).length+1)),h('span',{class:'cat-t'},'materials')),g));
   p.append(sec('Fill · '+(S.lines.length>1?'line '+(sel+1):'text'),
     M.user?colorCtl(M.user===2?'Color 1':'Color',()=>L.c1,v=>{L.c1=v;ssync('c1')}):h('p',{class:'hint'},M.name+' uses its own palette. Pick Flat, Gradient, Custom Metal, Glossy, Emboss, Neon, Candy, Two-Tone, Tinted Glass, Neon Glass, Jelly or Glow Core to set your own colors. Tap None to go back to plain white text.'),
@@ -4207,7 +4210,7 @@ function d3WordList(){const out=[];(S.lines||[]).forEach(L=>{String(L.text||'').
 /* Glow on chosen words: tap the words that should glow (titles and captions) */
 function glowWordsCtl(){const WL=d3WordList();const words=WL.map((t,i)=>[t,i]).filter(x=>x[0]!=null);if(words.length<1)return null;
   const mode=S.glow.words&&typeof S.glow.words==='object'?'words':'all',isCap=selClip().kind==='caption';
-  const box=h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Glow on')),seg([{v:'all',label:'Whole text'},{v:'words',label:'Chosen words'}],()=>mode,v=>{commit();if(v==='all')S.glow.words=null;else{S.glow.on=true;S.glow.words=S.glow.words&&typeof S.glow.words==='object'?S.glow.words:{}}changed();rebuild('style',true)},{label:'Glow on'}));
+  const box=h('div',{class:'ctl'},h('div',{class:'ctl-h'},h('label',null,'Glow applies to')),seg([{v:'all',label:'Whole text'},{v:'words',label:'Chosen words'}],()=>mode,v=>{commit();if(v==='all')S.glow.words=null;else{S.glow.on=true;S.glow.words=S.glow.words&&typeof S.glow.words==='object'?S.glow.words:{}}changed();rebuild('style',true)},{label:'Glow applies to'}));
   if(mode==='words'){const G=S.glow.words,on=i=>!!G[i];
     box.append(h('div',{class:'linechips glowwords'},...words.map(([t,i])=>h('button',{type:'button','aria-pressed':String(on(i)),class:on(i)?'own':null,onclick:()=>{commit();const o=Object.assign({},S.glow.words);if(o[i])delete o[i];else o[i]=true;S.glow.words=o;changed();rebuild('style',true)}},t))),
       h('div',{class:'pillrow'},h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();const o={};words.forEach(([t,i])=>o[i]=true);S.glow.words=o;changed();rebuild('style',true)}},'All words'),h('button',{type:'button',class:'pillbtn',onclick:()=>{commit();S.glow.words={};changed();rebuild('style',true)}},'Clear')),
@@ -7106,7 +7109,7 @@ if(ASR_CRASHED)setTimeout(()=>toast('Your device ran out of memory while making 
       helpBox(L),
       h('div',{class:'rows ptacct'},ptRow()),
       h('button',{type:'button',class:'rfbtn',onclick:e=>{e.currentTarget.disabled=true;e.currentTarget.textContent='Refreshing…';window.wrdRefreshApp()}},'Refresh app · get the newest version'),
-      h('p',{class:'note'},'On a phone with WRD added to your home screen? Tap Refresh to load updates. Your project is saved first.'),
+      h('p',{class:'note'},'On a phone with WRD added to your home screen? Tap Refresh to load updates. Your project is saved first. '+WRD_BUILD),
       h('label',{class:'sw-toggle'},h('span',null,'Stay signed in on this device'),stay,h('i')),
       h('p',{class:'note'},'Turn this off on shared or public computers: closing WRD will sign you out.'),
       h('div',{class:'btns'},
