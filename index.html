@@ -29,6 +29,23 @@ var l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL
 .bnddot{display:flex;align-items:center;justify-content:center}.bnddot i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #7a5cff;box-shadow:0 2px 10px rgba(0,0,0,.55);transition:transform .12s,background .12s}.bnddot:hover i{transform:scale(1.15)}.bnddot.sel i{background:linear-gradient(135deg,#3d7bff,#b04dff);border-color:#fff;transform:scale(1.25)}
 .bndfloat{position:fixed;transform:translate(-50%,-100%);display:flex;gap:4px;padding:5px;border-radius:14px;background:rgba(14,16,24,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);pointer-events:auto;z-index:62;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 .bndfloat .bndbtn{flex:none;min-height:36px;padding:0 12px;border:0;background:transparent;font-size:12.5px}.bndfloat .bndbtn:hover{background:rgba(255,255,255,.12)}
+
+/* mobile: timeline buttons wrap instead of being cut off */
+@media (max-width:900px){.tl-head{flex-wrap:wrap;row-gap:6px}.tl-head .tlbtn{height:30px;padding:0 11px;font-size:12px}.tl-head .sp{display:none}.tl-head #lrOn{flex:1 1 auto;min-width:96px}}
+/* full-screen preview */
+.fsbtn{position:absolute;right:10px;bottom:10px;z-index:6;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(14,16,24,.72);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fsbtn svg{width:18px;height:18px}.fsbtn:active{transform:scale(.94)}
+#fsOv{position:fixed;inset:0;z-index:2000;background:#05060a;display:flex;flex-direction:column;touch-action:manipulation}
+#fsOv[hidden]{display:none}
+#fsOv .fsstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 0;position:relative}
+#fsOv canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px}
+#fsOv .fsstage.checker canvas{background:none}
+#fsOv .fsbar{display:flex;align-items:center;gap:12px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0))}
+#fsOv .fsb{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#fsOv .fsb svg{width:20px;height:20px}
+#fsOv input[type=range]{flex:1;min-width:0;accent-color:#7a5cff;height:28px}
+#fsOv .fst{flex:none;font:600 12px/1 ui-monospace,Menlo,monospace;color:#cfd4e4;min-width:84px;text-align:right}
+#fsOv .fsx{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:3;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
 </style>
 <title>WRD</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1527,6 +1544,7 @@ label.pillbtn{cursor:pointer;display:inline-flex;align-items:center}
     <div class="stage" id="stage">
       <div class="cwrap checker" id="cwrap"><video id="bgVideo" playsinline webkit-playsinline preload="auto" hidden></video><canvas id="view" aria-label="Preview"></canvas><div class="recz" id="recZ" hidden></div><div class="snapv" id="snapV"></div><div class="snaph" id="snapH"></div><div class="safeov" id="safeOv" hidden></div><div class="selbox" id="selbox" hidden></div></div>
       <button type="button" class="safewarn" id="safeWarn" hidden title="Text is under the app’s buttons. Tap to fit it inside the safe area" aria-label="Fit text inside the safe area"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="M9 12h6"/></svg><span>Fit</span></button>
+      <button type="button" class="fsbtn" id="fsBtn" aria-label="View full screen" title="View full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <div class="res-tag" id="resTag">1080 × 1920</div>
       <div class="pqsw" id="pqSw" role="radiogroup" aria-label="Playback quality"><button type="button" data-pq="quality" role="radio" title="Quality playback: sharp preview, smooth on most devices">HQ</button><button type="button" data-pq="smooth" role="radio" title="Optimized playback: lighter preview so it always plays smoothly. Export quality is not affected"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Smooth</button></div>
       <button class="keytip" id="keyTip" type="button" aria-label="Best chroma key color"></button><div class="keypop" id="keyPop" hidden></div>
@@ -6668,6 +6686,34 @@ const avatar=(x,y,R)=>{const id='pfp'+(++pfpN);return`<g><clipPath id="${id}"><c
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>`}
 function renderSafe(){const ov=$('#safeOv');if(!ov)return;const on=!!(P.safe&&P.safe.on);document.querySelectorAll('.lt[data-safe]').forEach(b=>{b.setAttribute('aria-pressed',String(on));const sp=b.querySelector('span');if(sp)sp.textContent=on?'Safe zones on':'Safe zones off'});ov.hidden=!on;$('#safeBtn').classList.toggle('on',on);$('#safeBtn').setAttribute('aria-pressed',String(on));if(on)ov.innerHTML=safeSVG();updSafeWarn()}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#safeWarn'))fitSafe()});
+
+/* ===== Full-screen preview: a clean, big, smooth view of your work with play, scrub and close ===== */
+(function(){let ov=null,raf=0,nat=false;
+  const ICO={play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',rst:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'};
+  function open(){if(ov)return;const src=document.getElementById('view');if(!src)return;
+    const cv=document.createElement('canvas'),x=cv.getContext('2d');
+    const st=h('div',{class:'fsstage checker'},cv),pb=h('button',{type:'button',class:'fsb','aria-label':'Play or pause',html:ICO.play}),rs=h('button',{type:'button',class:'fsb','aria-label':'Back to start',html:ICO.rst}),
+      sc=h('input',{type:'range',min:'0',max:'1000',value:'0','aria-label':'Scrub'}),tm=h('div',{class:'fst'}),cl=h('button',{type:'button',class:'fsx','aria-label':'Close full screen'},'×');
+    ov=h('div',{id:'fsOv',role:'dialog','aria-label':'Full screen preview'},st,cl,h('div',{class:'fsbar'},rs,pb,sc,tm));document.body.append(ov);
+    document.documentElement.style.overflow='hidden';let drag=false,wasPlaying=false;
+    const tgl=()=>{if(window.setPlaying)setPlaying(!playing)};pb.onclick=tgl;st.addEventListener('click',e=>{if(e.target===cv||e.target===st)tgl()});
+    rs.onclick=()=>{seek(0)};cl.onclick=close;
+    sc.addEventListener('pointerdown',()=>{drag=true;wasPlaying=playing;if(playing)setPlaying(false)});
+    sc.addEventListener('input',()=>{seek(sc.value/1000*seqDur())});
+    const up=()=>{if(drag){drag=false;if(wasPlaying)setPlaying(true)}};sc.addEventListener('pointerup',up);sc.addEventListener('pointercancel',up);
+    const esc=e=>{if(e.key==='Escape')close();else if(e.key===' '){e.preventDefault();tgl()}};document.addEventListener('keydown',esc);ov._esc=esc;
+    const onFs=()=>{if(nat&&!document.fullscreenElement&&!document.webkitFullscreenElement)close()};document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);ov._fs=onFs;
+    try{const r=ov.requestFullscreen||ov.webkitRequestFullscreen;if(r){const p=r.call(ov);nat=true;if(p&&p.catch)p.catch(()=>{nat=false})}}catch(e){nat=false}
+    const loop=()=>{if(!ov)return;const sw=src.width,sh=src.height;if(sw&&sh){if(cv.width!==sw||cv.height!==sh){cv.width=sw;cv.height=sh}
+        const a=sw/sh,bw=st.clientWidth,bh=st.clientHeight||1;let w=bw,hh=bw/a;if(hh>bh){hh=bh;w=bh*a}cv.style.width=Math.floor(w)+'px';cv.style.height=Math.floor(hh)+'px';
+        x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.clearRect(0,0,sw,sh);x.drawImage(src,0,0)}
+      const D=seqDur();if(!drag)sc.value=Math.round(clamp(T/D,0,1)*1000);tm.textContent=fmtS(T)+' / '+fmtS(D);pb.innerHTML=playing?ICO.pause:ICO.play;pb.setAttribute('aria-label',playing?'Pause':'Play');raf=requestAnimationFrame(loop)};
+    loop()}
+  function close(){if(!ov)return;cancelAnimationFrame(raf);document.removeEventListener('keydown',ov._esc);document.removeEventListener('fullscreenchange',ov._fs);document.removeEventListener('webkitfullscreenchange',ov._fs);
+    try{if(nat&&(document.fullscreenElement||document.webkitFullscreenElement)){const e=document.exitFullscreen||document.webkitExitFullscreen;if(e)e.call(document)}}catch(e){}
+    ov.remove();ov=null;nat=false;document.documentElement.style.overflow='';dirty=true}
+  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#fsBtn'))open()});
+  window.wrdFullscreen={open,close}})();
 function markPQ(){document.querySelectorAll('#pqSw [data-pq]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.pq===PQ)))}
 function setPQ(m){PQ=m;try{localStorage.setItem('wrd.pq',m)}catch(e){}qScale=m==='smooth'?.85:1;perfEma=10;lastAdj=performance.now();markPQ();sizeView();dirty=true;toast(m==='smooth'?'Smooth playback · lighter preview, export stays full quality':'HQ playback · sharpest preview')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pqSw [data-pq]');if(b&&b.dataset.pq!==PQ)setPQ(b.dataset.pq)});
